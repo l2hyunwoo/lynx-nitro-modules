@@ -1,0 +1,58 @@
+--- a/native/cpp/include/NitroModules/Dispatcher.hpp
++++ b/native/cpp/include/NitroModules/Dispatcher.hpp
+@@ -6,6 +6,7 @@
+ 
+ #include <NitroModules/NitroDefines.hpp>
+ #include <NitroModules/Promise.hpp>
++#include <atomic>
+ #include <concepts>
+ #include <functional>
+ #include <jsi/jsi.h>
+@@ -43,6 +44,13 @@
+   virtual void runAsync(std::function<void()>&& function) = 0;
+ 
+   /**
++   * Like `runAsync`, but a host that drops `function` without running it calls `onCancel` first, without touching JS.
++   */
++  virtual void runAsyncCancellable(std::function<void()>&& function, std::function<void()>&& onCancel) {
++    runAsync(std::move(function));
++  }
++
++  /**
+    * Returns whether the current caller is currently on the Dispatcher's environment.
+    *
+    * For a Dispatcher backed by a Thread, this returns true if called on that exact Thread,
+@@ -89,8 +97,23 @@
+ 
+     // 1. Create Promise that can be shared between this and dispatcher thread
+     auto promise = Promise<T>::pending();
++    // Rejects with DispatcherClosed when cancelled, or as a fallback when the task is destroyed without running.
++    struct Cancellation {
++      Promise<T> promise;
++      std::atomic<bool> settled{false};
++      void cancel() noexcept {
++        if (settled.exchange(true)) return;
++        try {
++          promise.reject(std::make_exception_ptr(std::runtime_error("DispatcherClosed")));
++        } catch (...) {
++        }
++      }
++      ~Cancellation() { cancel(); }
++    };
++    auto cancellation = std::make_shared<Cancellation>(promise);
+ 
+-    runAsync([function = std::forward<Func>(function), promise]() mutable {
++    runAsyncCancellable([function = std::forward<Func>(function), promise, cancellation]() mutable {
++      cancellation->settled = true;
+       try {
+         if constexpr (std::is_pointer_v<std::decay_t<Func>>) {
+           if (function == nullptr) {
+@@ -112,7 +135,7 @@
+         // 5.b. Reject the Promise if the call failed
+         promise.reject(std::current_exception());
+       }
+-    });
++    }, [cancellation] { cancellation->cancel(); });
+ 
+     // 3. Return an open `Promise<T>` that gets resolved later by the dispatcher Thread
+     return promise;

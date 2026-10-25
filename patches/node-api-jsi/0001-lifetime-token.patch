@@ -1,0 +1,93 @@
+--- a/src/NodeApiJsiRuntime.cpp
++++ b/src/NodeApiJsiRuntime.cpp
+@@ -857,11 +857,13 @@
+ 
+     jsi::HostFunctionType &hostFunction() noexcept;
+     NodeApiJsiRuntime &runtime() noexcept;
++    bool alive() const noexcept { return *lifetime_ != nullptr; }
+ 
+     HostFunctionWrapper(const HostFunctionWrapper &) = delete;
+     HostFunctionWrapper &operator=(const HostFunctionWrapper &) = delete;
+ 
+    private:
++    std::shared_ptr<NodeApiJsiRuntime*> lifetime_;
+     jsi::HostFunctionType hostFunction_;
+     NodeApiJsiRuntime &runtime_;
+   };
+@@ -1085,6 +1087,7 @@
+       StringKey::EqualTo>
+       propNameIDs_;
+ 
++  std::shared_ptr<NodeApiJsiRuntime*> lifetime_{std::make_shared<NodeApiJsiRuntime*>(this)};
+   NodeApiJsiRuntime &runtime{*this};
+   NodeApiRefCountedPtr<NodeApiPendingDeletions> pendingDeletions_{
+       NodeApiPendingDeletions::create()};
+@@ -1224,6 +1227,7 @@
+ }
+ 
+ NodeApiJsiRuntime::~NodeApiJsiRuntime() {
++  *lifetime_ = nullptr;
+   if (onDelete_) {
+     onDelete_();
+   }
+@@ -2491,7 +2495,7 @@
+ NodeApiJsiRuntime::HostFunctionWrapper::HostFunctionWrapper(
+     jsi::HostFunctionType &&type,
+     NodeApiJsiRuntime &runtime)
+-    : hostFunction_{std::move(type)}, runtime_{runtime} {}
++    : lifetime_{runtime.lifetime_}, hostFunction_{std::move(type)}, runtime_{runtime} {}
+ 
+ jsi::HostFunctionType &
+ NodeApiJsiRuntime::HostFunctionWrapper::hostFunction() noexcept {
+@@ -3018,6 +3022,10 @@
+           nullptr,
+           reinterpret_cast<void **>(&hostFuncWrapper)));
+   CHECK_ELSE_CRASH(hostFuncWrapper, "Cannot find the host function");
++  if (!hostFuncWrapper->alive()) {
++    JSRuntimeApi::current()->napi_throw_error(env, nullptr, "Runtime disposed");
++    return nullptr;
++  }
+   NodeApiJsiRuntime &runtime = hostFuncWrapper->runtime();
+   NodeApiPointerValueScope scope{runtime};
+ 
+@@ -3145,8 +3153,8 @@
+ void NodeApiJsiRuntime::setProxyTrap(
+     napi_value handler,
+     napi_value propertyName) {
+-  napi_callback proxyTrap = [](napi_env env, napi_callback_info info) noexcept {
+-    NodeApiJsiRuntime *runtime{};
++  napi_callback proxyTrap = [](napi_env env, napi_callback_info info) noexcept -> napi_value {
++    std::shared_ptr<NodeApiJsiRuntime*> *lifetime{};
+     napi_value args[argCount]{};
+     size_t actualArgCount{argCount};
+     CHECK_NAPI_ELSE_CRASH(
+@@ -3156,7 +3164,12 @@
+             &actualArgCount,
+             args,
+             nullptr,
+-            reinterpret_cast<void **>(&runtime)));
++            reinterpret_cast<void **>(&lifetime)));
++    if (!**lifetime) {
++      JSRuntimeApi::current()->napi_throw_error(env, nullptr, "Runtime disposed");
++      return nullptr;
++    }
++    NodeApiJsiRuntime *runtime = **lifetime;
+     CHECK_ELSE_CRASH(
+         actualArgCount == argCount, "proxy trap requires argCount arguments.");
+     NodeApiPointerValueScope scope{*runtime};
+@@ -3165,10 +3178,11 @@
+     });
+   };
+ 
+-  setProperty(
+-      handler,
+-      propertyName,
+-      createExternalFunction(propertyName, argCount, proxyTrap, this));
++  auto holder = std::make_unique<std::shared_ptr<NodeApiJsiRuntime*>>(lifetime_);
++  napi_value function = createExternalFunction(propertyName, argCount, proxyTrap, holder.get());
++  napi_value external = createExternalObject(std::move(holder));
++  setProperty(function, getNodeApiValue(propertyId_.hostObjectSymbol), external);
++  setProperty(handler, propertyName, function);
+ }
+ 
+ // The host object Proxy 'has' trap implementation.
