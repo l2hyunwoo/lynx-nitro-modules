@@ -24,7 +24,12 @@ class HostDispatcher final : public margelo::nitro::Dispatcher {
 
   void runSync(std::function<void()>&& function) override;
   void runAsync(std::function<void()>&& function) override;
+#ifdef NITRO_DISPATCHER_CANCELLABLE
   void runAsyncCancellable(std::function<void()>&& function, std::function<void()>&& onCancel) override;
+#else
+  // Without the vendored nitro-core patch nothing calls this; awaitables queued at close then stay pending.
+  void runAsyncCancellable(std::function<void()>&& function, std::function<void()>&& onCancel);
+#endif
   bool isOnDispatcher() override;
 
   // Close phase: rejects queued work and returns without waiting for the running task.
@@ -50,7 +55,13 @@ class HostDispatcher final : public margelo::nitro::Dispatcher {
   void step();
   void release();
   void wake();
-  static void notifyCancelled(std::vector<Job>& jobs) noexcept;
+  // The parts of a cancelled job that run on the cancelling thread; the closure itself stays queued for release.
+  struct Notice {
+    std::function<void()> onCancel;
+    std::shared_ptr<std::promise<void>> waiter;
+  };
+  static Notice takeNotice(Job& job);
+  static void notify(std::vector<Notice>& notices) noexcept;
 
   std::mutex mutex_;
   std::deque<Job> queue_;

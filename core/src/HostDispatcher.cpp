@@ -63,42 +63,44 @@ void HostDispatcher::runSync(std::function<void()>&& function) {
 }
 
 void HostDispatcher::enqueue(Job&& job) {
-  std::vector<Job> late;
+  std::vector<Notice> notices;
   {
     std::lock_guard lock(mutex_);
     if (!closed_) {
       queue_.push_back(std::move(job));
     } else {
-      late.push_back(std::move(job));
+      // Spec R4 (a)/(b4): never run work submitted after t0. Until release its closure waits to die on the JS thread;
+      // after release its Nitro references are already invalidated, so it may die here.
+      notices.push_back(takeNotice(job));
+      if (!released_) cancelled_.push_back(std::move(job));
     }
   }
-  if (late.empty()) {
+  if (notices.empty()) {
     wake();
-    return;
-  }
-  // Spec R4 (a)/(b4): never run work submitted after t0. Its closure may hold Nitro references, so until the
-  // release phase invalidates them it is kept for destruction on the JS thread; afterwards it is safe to drop here.
-  notifyCancelled(late);
-  std::lock_guard lock(mutex_);
-  if (!released_) {
-    for (auto& item : late) cancelled_.push_back(std::move(item));
+  } else {
+    notify(notices);
   }
 }
 
-void HostDispatcher::notifyCancelled(std::vector<Job>& jobs) noexcept {
-  for (auto& job : jobs) {
-    if (job.waiter) {
+HostDispatcher::Notice HostDispatcher::takeNotice(Job& job) {
+  Notice notice{std::move(job.onCancel), std::move(job.waiter)};
+  job.onCancel = nullptr;
+  job.waiter = nullptr;
+  return notice;
+}
+
+void HostDispatcher::notify(std::vector<Notice>& notices) noexcept {
+  for (auto& notice : notices) {
+    if (notice.waiter) {
       try {
-        job.waiter->set_exception(closedError());
+        notice.waiter->set_exception(closedError());
       } catch (...) {
       }
     }
-    if (job.onCancel) {
-      auto onCancel = std::move(job.onCancel);
-      job.onCancel = nullptr;
+    if (notice.onCancel) {
       // Each listener is isolated so one failure does not skip the remaining notifications.
       try {
-        onCancel();
+        notice.onCancel();
       } catch (const std::exception& error) {
         std::fprintf(stderr, "[lynx-nitro] cancel listener threw: %s\n", error.what());
       } catch (...) {
@@ -109,20 +111,20 @@ void HostDispatcher::notifyCancelled(std::vector<Job>& jobs) noexcept {
 }
 
 void HostDispatcher::close(DetachSite site) {
-  std::vector<Job> jobs;
+  std::vector<Notice> notices;
   {
     std::lock_guard lock(mutex_);
     if (closed_) return;
     closed_ = true;
-    for (auto& job : queue_) jobs.push_back(std::move(job));
+    // Closures move to cancelled_ under the same lock, so a release racing with this close still destroys them.
+    for (auto& job : queue_) {
+      notices.push_back(takeNotice(job));
+      cancelled_.push_back(std::move(job));
+    }
     queue_.clear();
   }
   // Notify outside the lock: reject listeners may re-enter this dispatcher (M0 R3, RR1).
-  notifyCancelled(jobs);
-  {
-    std::lock_guard lock(mutex_);
-    for (auto& job : jobs) cancelled_.push_back(std::move(job));
-  }
+  notify(notices);
   if (site == DetachSite::Lifecycle) {
     if (!isOnDispatcher()) throw std::logic_error("lifecycle detach must run on the JS thread");
     release();
@@ -133,19 +135,19 @@ void HostDispatcher::close(DetachSite site) {
 }
 
 void HostDispatcher::abandon() {
-  std::vector<Job> jobs;
+  std::vector<Notice> notices;
+  auto* leaked = new std::vector<Job>(); // the runtime is gone, so JSI values in these closures cannot die safely
   {
     std::lock_guard lock(mutex_);
     closed_ = true;
     released_ = true;
-    for (auto& job : queue_) jobs.push_back(std::move(job));
-    for (auto& job : cancelled_) jobs.push_back(std::move(job));
+    for (auto& job : queue_) leaked->push_back(std::move(job));
+    for (auto& job : cancelled_) leaked->push_back(std::move(job));
     queue_.clear();
     cancelled_.clear();
+    for (auto& job : *leaked) notices.push_back(takeNotice(job));
   }
-  notifyCancelled(jobs);
-  // The runtime is gone, so JSI values in these closures cannot be destroyed safely (M0 R4).
-  new std::vector<Job>(std::move(jobs));
+  notify(notices);
 }
 
 bool HostDispatcher::released() {
@@ -167,8 +169,10 @@ void HostDispatcher::setHold(bool hold) {
 }
 
 void HostDispatcher::wake() {
-  // Fails only once the threadsafe function is released, when nothing is left to pump.
-  napi_call_threadsafe_function(tsfn_, nullptr, napi_tsfn_nonblocking);
+  // release() sets released_ under this lock before it releases the threadsafe function, so no call can reach a
+  // released one. A pump queued earlier may run release() before close() gets here.
+  std::lock_guard lock(mutex_);
+  if (!released_) napi_call_threadsafe_function(tsfn_, nullptr, napi_tsfn_nonblocking);
 }
 
 void HostDispatcher::pump(napi_env env, napi_value, void* context, void*) {

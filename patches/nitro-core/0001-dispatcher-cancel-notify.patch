@@ -8,7 +8,17 @@
  #include <concepts>
  #include <functional>
  #include <jsi/jsi.h>
-@@ -43,6 +44,13 @@
+@@ -14,6 +15,9 @@
+ #include <unordered_map>
+ #include <utility>
+ 
++// Hosts can detect Dispatcher::runAsyncCancellable.
++#define NITRO_DISPATCHER_CANCELLABLE 1
++
+ namespace margelo::nitro {
+ 
+ using namespace facebook;
+@@ -43,6 +47,13 @@
    virtual void runAsync(std::function<void()>&& function) = 0;
  
    /**
@@ -22,7 +32,7 @@
     * Returns whether the current caller is currently on the Dispatcher's environment.
     *
     * For a Dispatcher backed by a Thread, this returns true if called on that exact Thread,
-@@ -89,8 +97,23 @@
+@@ -89,8 +100,23 @@
  
      // 1. Create Promise that can be shared between this and dispatcher thread
      auto promise = Promise<T>::pending();
@@ -47,7 +57,7 @@
        try {
          if constexpr (std::is_pointer_v<std::decay_t<Func>>) {
            if (function == nullptr) {
-@@ -112,7 +135,7 @@
+@@ -112,7 +138,7 @@
          // 5.b. Reject the Promise if the call failed
          promise.reject(std::current_exception());
        }
