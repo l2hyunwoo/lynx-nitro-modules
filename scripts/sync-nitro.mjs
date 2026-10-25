@@ -10,7 +10,7 @@ import { ensureBun } from './bun.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const cache = join(root, '.cache');
 const dryRun = process.argv.includes('--dry-run');
-const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...opts }).trim();
+const sh = (cmd, args, opts = {}) => (execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...opts }) ?? '').trim();
 const git = (...args) => sh('git', args);
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback);
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n');
