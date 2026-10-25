@@ -1,0 +1,12 @@
+{
+  "build_probe": "debug",
+  "passed": true,
+  "failures": [],
+  "suite": "api-selection",
+  "observed": {
+    "firstCall": "A",
+    "nested": "BA",
+    "callback": "AAAA",
+    "wrongCurrent": false
+  }
+}

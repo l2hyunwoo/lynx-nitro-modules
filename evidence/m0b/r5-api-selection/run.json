@@ -1,0 +1,14 @@
+{
+  "platform": "desktop",
+  "build": "debug",
+  "selection": "api-selection",
+  "deadline_s": 60,
+  "started_at": "2026-10-25T12:55:58.161Z",
+  "ended_at": "2026-10-25T12:55:58.581Z",
+  "duration_s": 0.419363417,
+  "exit_cause": "completed",
+  "exit_code": 0,
+  "signal": null,
+  "report_sha256": "b2df7306d69ccb55f5373214c4bef18495b5dcd655e7d51ca77a42bbb4bd5aff",
+  "build_probe": "debug"
+}

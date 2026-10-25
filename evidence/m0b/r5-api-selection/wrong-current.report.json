@@ -1,0 +1,14 @@
+{
+  "build_probe": "debug",
+  "passed": false,
+  "failures": [
+    "host-function callback of the A runtime uses table A: The input did not match the regular expression /^A+$/. Input:\n\n'BBAA'\n"
+  ],
+  "suite": "api-selection",
+  "observed": {
+    "firstCall": "A",
+    "nested": "BA",
+    "callback": "BBAA",
+    "wrongCurrent": true
+  }
+}
