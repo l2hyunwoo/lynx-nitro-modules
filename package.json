@@ -1,0 +1,9 @@
+{
+  "name": "lynx-nitro-modules",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync:nitro": "node scripts/sync-nitro.mjs"
+  },
+  "devDependencies": {}
+}
