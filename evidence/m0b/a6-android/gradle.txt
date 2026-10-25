@@ -1,0 +1,2 @@
+BUILD SUCCESSFUL in 18s
+exit=0

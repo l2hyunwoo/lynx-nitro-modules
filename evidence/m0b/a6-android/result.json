@@ -1,0 +1,10 @@
+{
+  "criterion": "M0 A6 (PrimJS QuickJS under Lynx 4.1.2)",
+  "command": "ANDROID_SERIAL=emulator-5560 ./gradlew :app:connectedDebugAndroidTest (hosts/android-probe)",
+  "exit_code": 0,
+  "device": "emulator neo-api34 (API 34, arm64-v8a); no physical device used",
+  "env_source": "LynxBackgroundRuntime.addRuntimeLifecycleListener -> onRuntimeAttach(napiEnv, 'quickjs') on thread Lynx_JS, no script evaluated",
+  "sensitivity": {"direct_report_bytes": 67108864, "counter_increase": 67108864, "valid": true},
+  "native_arraybuffer_64MiB": {"counter_increase": 0, "ratio": 0, "core_adjust_calls": 0},
+  "verdict": "engine does not account external ArrayBuffers; M0 A6 says the table changes and the core must forward (R6). Neither 'pass' nor 'not measurable' yet."
+}
