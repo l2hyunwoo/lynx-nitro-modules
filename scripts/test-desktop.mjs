@@ -19,6 +19,7 @@ export const SUITES = {
   'teardown-sync': { budget_s: 10 },
   'reentrant-host': { budget_s: 30 },
   'detach-modes': { budget_s: 60 },
+  'finalizer-alloc': { budget_s: 60, node_args: ['--expose-gc'] },
 };
 
 function asanEnv() {
