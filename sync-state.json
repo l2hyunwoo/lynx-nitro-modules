@@ -1,11 +1,11 @@
 {
   "version": "1.0.0-alpha.nightly.100.g107f6fc66597",
-  "status": "incomplete",
+  "status": "complete",
   "stages": {
     "pin": "passed",
     "patch": "passed",
     "generate": "passed",
-    "test": "not-available"
+    "test": "passed"
   },
-  "inputs_digest": "25c54ea8928c878a4345ac172a91eebfaef0de12f02facac5e435f7190128e5c"
+  "inputs_digest": "65b36ecd2b8ac8b2185a0074222d4d14bcda5a10640fa36b73f7a15958a856b7"
 }
