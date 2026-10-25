@@ -5,5 +5,8 @@
   "scripts": {
     "sync:nitro": "node scripts/sync-nitro.mjs"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.100.g107f6fc66597",
+    "nitrogen": "1.0.0-alpha.nightly.100.g107f6fc66597"
+  }
 }
