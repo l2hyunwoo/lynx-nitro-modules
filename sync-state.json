@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0-alpha.nightly.100.g107f6fc66597",
+  "status": "incomplete",
+  "stages": {
+    "pin": "failed",
+    "patch": "skipped",
+    "generate": "skipped",
+    "test": "skipped"
+  },
+  "inputs_digest": "fa2af6809430666944c60438f929f427e1aa83c8f8014b9679e084c39368099a"
+}
