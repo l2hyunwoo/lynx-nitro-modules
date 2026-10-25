@@ -1,0 +1,14 @@
+{
+  "build_probe": "debug",
+  "passed": true,
+  "failures": [],
+  "suite": "memory-double-count",
+  "observed": {
+    "sensitivity": 67108864,
+    "increase": 67108992,
+    "ratio": 1.0000019073486328,
+    "coreCallsForBuffer": 0,
+    "byteLength": 67108864,
+    "verdict": "pass"
+  }
+}
