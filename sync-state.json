@@ -4,8 +4,8 @@
   "stages": {
     "pin": "passed",
     "patch": "passed",
-    "generate": "failed",
-    "test": "skipped"
+    "generate": "passed",
+    "test": "not-available"
   },
-  "inputs_digest": "b1717ea781743d8e5f454f04a9264108e39f055ee9a79cf26afdbf74978cb2cc"
+  "inputs_digest": "25c54ea8928c878a4345ac172a91eebfaef0de12f02facac5e435f7190128e5c"
 }
