@@ -3,7 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "sync:nitro": "node scripts/sync-nitro.mjs"
+    "sync:nitro": "node scripts/sync-nitro.mjs",
+    "build:desktop": "node scripts/build-desktop.mjs",
+    "test:desktop": "node scripts/test-desktop.mjs",
+    "test:desktop:asan": "node scripts/test-desktop.mjs --build=asan"
   },
   "devDependencies": {
     "nitro-core": "1.0.0-alpha.nightly.100.g107f6fc66597",
