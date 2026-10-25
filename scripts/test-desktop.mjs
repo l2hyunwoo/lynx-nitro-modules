@@ -14,6 +14,7 @@ const root = new URL('..', import.meta.url).pathname;
 export const SUITES = {
   smoke: { budget_s: 60 },
   'upstream-load': { budget_s: 900, node_args: ['--expose-gc'] },
+  cancel: { budget_s: 60 },
 };
 
 function asanEnv() {

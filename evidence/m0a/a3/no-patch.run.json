@@ -1,0 +1,14 @@
+{
+  "platform": "desktop",
+  "build": "asan",
+  "selection": "cancel",
+  "deadline_s": 60,
+  "started_at": "2026-10-25T11:43:58.261Z",
+  "ended_at": "2026-10-25T11:44:08.687Z",
+  "duration_s": 10.425027833,
+  "exit_cause": "completed",
+  "exit_code": 0,
+  "signal": null,
+  "report_sha256": "830c0c48597d60af1e8d8c8f73774c8c254a578189e302ded15d10c188e0bd54",
+  "build_probe": "asan"
+}

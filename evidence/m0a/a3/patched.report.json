@@ -1,0 +1,84 @@
+{
+  "build_probe": "asan",
+  "passed": true,
+  "failures": [],
+  "suite": "cancel",
+  "observed": {
+    "queued": {
+      "timedOut": false,
+      "rejectDelays": {
+        "queued": 0.08637499809265137
+      },
+      "rejectMessage": "DispatcherClosed",
+      "detachReturnMs": 0.1824171543121338,
+      "resolves": 0,
+      "trackers": {
+        "destroyed": 1,
+        "offJs": 0,
+        "afterRelease": 0
+      },
+      "releasedAfterT0Ms": 0.11354207992553711,
+      "lastTrackerDestroyedMs": 0.05170917510986328,
+      "jobMs": {
+        "started": -1741542010.102666,
+        "ended": -1741542010.102666
+      },
+      "syncResult": 0,
+      "js": {
+        "reactedAt": null,
+        "reaction": null
+      }
+    },
+    "after-close": {
+      "timedOut": false,
+      "rejectDelays": {
+        "after-close": 0.055500030517578125
+      },
+      "rejectMessage": "DispatcherClosed",
+      "detachReturnMs": 0.021084070205688477,
+      "resolves": 0,
+      "trackers": {
+        "destroyed": 1,
+        "offJs": 0,
+        "afterRelease": 0
+      },
+      "releasedAfterT0Ms": 0.5839171409606934,
+      "lastTrackerDestroyedMs": 0.5494170188903809,
+      "jobMs": {
+        "started": -1741542339.469416,
+        "ended": -1741542339.469416
+      },
+      "syncResult": 0,
+      "js": {
+        "reactedAt": null,
+        "reaction": null
+      }
+    },
+    "combined": {
+      "timedOut": false,
+      "rejectDelays": {
+        "js-held": 0.029458045959472656,
+        "native-held": 0.07816600799560547
+      },
+      "rejectMessage": "DispatcherClosed",
+      "detachReturnMs": 0.09124994277954102,
+      "resolves": 0,
+      "trackers": {
+        "destroyed": 2,
+        "offJs": 0,
+        "afterRelease": 0
+      },
+      "releasedAfterT0Ms": 2005.131875038147,
+      "lastTrackerDestroyedMs": 2005.0700829029083,
+      "jobMs": {
+        "started": -0.047167062759399414,
+        "ended": 2004.977665901184
+      },
+      "syncResult": 1,
+      "js": {
+        "reactedAt": null,
+        "reaction": null
+      }
+    }
+  }
+}
