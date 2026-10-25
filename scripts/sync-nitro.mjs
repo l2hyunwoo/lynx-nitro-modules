@@ -102,7 +102,7 @@ function main() {
     const commit = resolveNitroCommit(short);
     const nitroDir = join(cache, 'nitro');
     fetchCommit(nitroDir, 'https://github.com/margelo/nitro.git', commit);
-    const hermes = sh('git', ['rev-parse', `${commit}:tests/standalone/hermes`], { cwd: nitroDir });
+    const hermes = sh('git', ['rev-parse', `${commit}:tests/standalone/hermes/hermes`], { cwd: nitroDir });
     if (pin.hermes !== hermes || !existsSync(join(root, 'third_party/jsi/jsi/jsi.h'))) {
       const hermesDir = join(cache, 'hermes');
       fetchCommit(hermesDir, 'https://github.com/facebook/hermes.git', hermes, ['API/jsi/jsi']);
