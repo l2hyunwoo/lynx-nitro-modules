@@ -1,0 +1,14 @@
+{
+  "build_probe": "debug",
+  "passed": true,
+  "failures": [],
+  "suite": "jsc-adapter",
+  "observed": {
+    "strings": 2011,
+    "bigints": 13,
+    "mismatches": {
+      "strings": [],
+      "bigints": []
+    }
+  }
+}
