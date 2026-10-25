@@ -1,0 +1,14 @@
+{
+  "platform": "desktop",
+  "build": "debug",
+  "selection": "supervisor-crash",
+  "deadline_s": 30,
+  "started_at": "2026-10-25T11:27:55.280Z",
+  "ended_at": "2026-10-25T11:27:55.298Z",
+  "duration_s": 0.017685791,
+  "exit_cause": "crash",
+  "exit_code": null,
+  "signal": "SIGSEGV",
+  "report_sha256": "bfb3e88bc407415335dcb37665a991a6b5c1cf56e7e6d32ef5767467a11f2667",
+  "build_probe": "debug"
+}

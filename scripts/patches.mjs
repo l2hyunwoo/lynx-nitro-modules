@@ -1,8 +1,8 @@
 // Vendored patches: patches/<target>/*.patch, applied with `patch -p1` to a copy of the pinned target.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
 export const TARGETS = {
@@ -14,6 +14,26 @@ export const listPatches = (target) =>
   existsSync(join(root, 'patches', target))
     ? readdirSync(join(root, 'patches', target)).filter((f) => f.endsWith('.patch')).sort()
     : [];
+
+// Like preparePatchedSources, but rewrites only changed files so incremental builds keep their mtimes.
+export function updatePatchedSources(out, disabled = []) {
+  const fresh = mkdtempSync(join(tmpdir(), 'lnm-src-'));
+  try {
+    preparePatchedSources(fresh, disabled);
+    const files = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dir.length + 1));
+    const wanted = new Set(files(fresh));
+    if (existsSync(out)) for (const file of files(out)) if (!wanted.has(file)) rmSync(join(out, file));
+    for (const file of wanted) {
+      const next = readFileSync(join(fresh, file));
+      const target = join(out, file);
+      if (existsSync(target) && readFileSync(target).equals(next)) continue;
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, next);
+    }
+  } finally {
+    rmSync(fresh, { recursive: true, force: true });
+  }
+}
 
 // Copies each target into `out/<target>` and applies its patches except `disabled` ("<target>/<file>").
 export function preparePatchedSources(out, disabled = []) {

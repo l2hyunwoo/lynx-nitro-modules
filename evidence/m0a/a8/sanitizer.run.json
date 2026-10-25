@@ -1,0 +1,14 @@
+{
+  "platform": "desktop",
+  "build": "debug",
+  "selection": "supervisor-sanitizer",
+  "deadline_s": 30,
+  "started_at": "2026-10-25T11:27:55.298Z",
+  "ended_at": "2026-10-25T11:27:55.318Z",
+  "duration_s": 0.019652584,
+  "exit_cause": "sanitizer",
+  "exit_code": 0,
+  "signal": null,
+  "report_sha256": "bfb3e88bc407415335dcb37665a991a6b5c1cf56e7e6d32ef5767467a11f2667",
+  "build_probe": "debug"
+}

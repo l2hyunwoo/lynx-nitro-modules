@@ -1,0 +1,1 @@
+{"criterion":"M0 A8","command":"bun run test:m0-supervisor","exit_code":0,"cases":["completed","build-mismatch","timeout","crash","sanitizer","report-failed"]}

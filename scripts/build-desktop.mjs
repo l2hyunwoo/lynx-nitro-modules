@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { preparePatchedSources } from './patches.mjs';
+import { updatePatchedSources } from './patches.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
 
@@ -19,7 +19,7 @@ export function buildDesktop({ build = 'debug', jsi = 'hermes', disable = [] } =
   if (!jsiRoot) throw new Error(`unknown jsi: ${jsi}`);
   const out = join(root, 'build/desktop', variantName({ build, jsi, disable }));
   mkdirSync(out, { recursive: true });
-  preparePatchedSources(join(out, 'src'), disable);
+  updatePatchedSources(join(out, 'src'), disable);
   execFileSync('node', [join(root, 'scripts/gen-desktop-stubs.mjs'), join(out, 'stubs.cpp')], { stdio: 'inherit' });
   const run = (args) => execFileSync('cmake', args, { stdio: ['ignore', 'inherit', 'inherit'] });
   run(['-S', join(root, 'hosts/desktop'), '-B', join(out, 'cmake'), '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Debug',
