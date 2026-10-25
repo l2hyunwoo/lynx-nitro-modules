@@ -8,7 +8,8 @@
     "test:desktop": "node scripts/test-desktop.mjs",
     "test:desktop:asan": "node scripts/test-desktop.mjs --build=asan",
     "test:m0-supervisor": "node scripts/test-m0-supervisor.mjs",
-    "test:fixture-table": "node scripts/test-fixture-table.mjs"
+    "test:fixture-table": "node scripts/test-fixture-table.mjs",
+    "test:ios-probe": "node scripts/test-ios-probe.mjs"
   },
   "devDependencies": {
     "nitro-core": "1.0.0-alpha.nightly.100.g107f6fc66597",
