@@ -15,16 +15,17 @@ const git = (...args) => sh('git', args);
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback);
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n');
 
-// Upstream paths copied into upstream/. The Nitrogen input (src/*.nitro.ts) and its generated bindings live here.
+// Upstream paths copied into upstream/. The Nitrogen input (specs/*.nitro.ts) and its generated bindings live here.
 const SNAPSHOT = [
   'tests/standalone/nitro-test/nitro.json',
   'tests/standalone/nitro-test/package.json',
   'tests/standalone/nitro-test/src',
+  'tests/standalone/nitro-test/specs',
   'tests/standalone/nitro-test/cpp',
   'tests/standalone/nitro-test/nitrogen/generated',
   'tests/standalone/nitro-test-external/nitro.json',
   'tests/standalone/nitro-test-external/package.json',
-  'tests/standalone/nitro-test-external/src',
+  'tests/standalone/nitro-test-external/specs',
   'tests/standalone/nitro-test-external/cpp',
   'tests/standalone/nitro-test-external/nitrogen/generated',
   'tests/standalone/test-runner/js',
