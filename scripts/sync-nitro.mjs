@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { applyPatches } from './patches.mjs';
 import { ensureBun } from './bun.mjs';
 
@@ -124,7 +124,9 @@ function main() {
   run('generate', () => {
     const nitroDir = join(cache, 'nitro');
     const bun = ensureBun(JSON.parse(readFileSync(join(nitroDir, 'package.json'), 'utf8')).packageManager);
-    const opts = { cwd: nitroDir, stdio: ['ignore', 'inherit', 'inherit'] };
+    // Upstream scripts call `bun` again, so the pinned binary must come first on PATH.
+    const env = { ...process.env, PATH: `${dirname(bun)}:${process.env.PATH}` };
+    const opts = { cwd: nitroDir, env, stdio: ['ignore', 'inherit', 'inherit'] };
     sh(bun, ['install', '--frozen-lockfile', '--ignore-scripts'], opts);
     sh(bun, ['run', 'test:prepare'], opts);
     rmSync(join(root, 'upstream/tests'), { recursive: true, force: true });
