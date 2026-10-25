@@ -21,7 +21,11 @@ struct HostCounters {
   // Envs that ended without detach; their JSI wrappers were deliberately not destroyed (spec R16).
   std::atomic<int> leaks{0};
   std::atomic<int> cleanups{0};
+  // Core paths that touch JSI (runtime release, running or destroying queued work) entered inside a cleanup hook.
+  std::atomic<int> jsiEntriesInCleanup{0};
 };
+// True while an env cleanup hook of this thread runs.
+bool inCleanupHook();
 HostCounters& counters();
 
 // Owns the Nitro state of one napi_env (spec R1-R4, R16): JSI runtime, Dispatcher and runtime data.

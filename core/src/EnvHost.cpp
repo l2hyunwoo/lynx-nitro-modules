@@ -18,6 +18,13 @@ HostCounters& counters() {
 }
 
 namespace {
+thread_local bool cleanupHookActive = false;
+}
+bool inCleanupHook() {
+  return cleanupHookActive;
+}
+
+namespace {
 
 // Keeps runtime data (Nitro JSICache etc.) out of the JSI default global map, whose cleanup depends on GC,
 // so the release phase can clear it on the JS thread before the runtime dies (spec R4 (b4)).
@@ -98,6 +105,7 @@ void EnvHost::detach(DetachSite site) {
 
 // Runs on the JS thread with no active JSI call, after the dispatcher destroyed cancelled closures.
 void EnvHost::releaseRuntime() {
+  if (inCleanupHook()) ++counters().jsiEntriesInCleanup;
   static_cast<OwnedDataRuntime&>(*runtime_).clearData();
   dataClearedAt = Clock::now();
   runtime_.reset();
@@ -110,12 +118,14 @@ void EnvHost::releaseRuntime() {
 // A late hook is never a cleanup start point: it makes no JSI call and only frees native residue (spec R16).
 void EnvHost::onEnvCleanup(void* data) {
   auto* host = static_cast<EnvHost*>(data);
+  cleanupHookActive = true;
   {
     std::lock_guard lock(registryMutex());
     registry().erase(host->env_);
   }
   ++counters().cleanups;
-  if (!host->dispatcher_->released()) {
+  // The pump may already have abandoned the queue of a terminating env; the runtime itself is never released there.
+  if (!host->released_) {
     host->dispatcher_->abandon();
     (void)host->runtime_.release();
     (void)host->plain_.release();
@@ -126,6 +136,7 @@ void EnvHost::onEnvCleanup(void* data) {
     Microsoft::NodeApiJsi::JSRuntimeApi::setCurrent(nullptr);
   }
   delete host;
+  cleanupHookActive = false;
 }
 
 } // namespace lynxnitro

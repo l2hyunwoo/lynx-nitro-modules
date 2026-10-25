@@ -1,3 +1,4 @@
+#include <LynxNitro/EnvHost.hpp>
 #include <LynxNitro/HostDispatcher.hpp>
 
 #include <cstdio>
@@ -136,6 +137,7 @@ void HostDispatcher::close(DetachSite site) {
 
 void HostDispatcher::abandon() {
   std::vector<Notice> notices;
+  if (released()) return;
   auto* leaked = new std::vector<Job>(); // the runtime is gone, so JSI values in these closures cannot die safely
   {
     std::lock_guard lock(mutex_);
@@ -177,7 +179,16 @@ void HostDispatcher::wake() {
 
 void HostDispatcher::pump(napi_env env, napi_value, void* context, void*) {
   if (env == nullptr) return; // threadsafe function torn down with its env
-  (*static_cast<std::shared_ptr<HostDispatcher>*>(context))->step();
+  auto& self = *static_cast<std::shared_ptr<HostDispatcher>*>(context);
+  // A terminating env (e.g. worker.terminate()) still drains threadsafe functions before its cleanup hooks, but
+  // can no longer enter JS. napi_strict_equals runs no JS yet fails then, so queued work is abandoned (M0 R4).
+  napi_value undefinedValue;
+  bool same = false;
+  if (napi_get_undefined(env, &undefinedValue) != napi_ok || napi_strict_equals(env, undefinedValue, undefinedValue, &same) != napi_ok) {
+    self->abandon();
+    return;
+  }
+  self->step();
 }
 
 // One job per threadsafe-function call, so Node runs its microtask checkpoint between jobs.
@@ -192,6 +203,7 @@ void HostDispatcher::step() {
       queue_.pop_front();
     }
   }
+  if (inCleanupHook()) ++counters().jsiEntriesInCleanup;
   if (!job.run) {
     release();
     return;
@@ -221,6 +233,7 @@ void HostDispatcher::release() {
     if (released_) return;
     released_ = true;
     garbage.swap(cancelled_);
+    if (inCleanupHook()) ++counters().jsiEntriesInCleanup;
   }
   garbage.clear(); // JSI values die on the JS thread while the runtime is alive (spec R4 (b3)).
   onRelease_();
