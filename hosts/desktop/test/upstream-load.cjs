@@ -46,14 +46,14 @@ async function runFile() {
 }
 
 // `nm -m -u`: every undefined symbol must come from libSystem, libc++ or the Node executable (bundle loader).
-function strictLink(addonPath) {
+function strictLink(addonPath, allowed) {
   const lines = execFileSync('nm', ['-m', '-u', addonPath], { encoding: 'utf8' }).trim().split('\n');
   const providers = {};
   const offenders = [];
   for (const line of lines) {
     const provider = /\(from ([^)]+)\)/.exec(line)?.[1] ?? (line.includes('dynamically looked up') ? 'dynamic_lookup' : 'unknown');
     providers[provider] = (providers[provider] ?? 0) + 1;
-    if (!['libSystem', 'libc++', 'executable'].includes(provider)) offenders.push(line.trim());
+    if (!allowed.includes(provider)) offenders.push(line.trim());
   }
   return { imported: lines.length, providers, offenders };
 }
@@ -67,7 +67,9 @@ async function main() {
   const observed = {};
 
   check('strict link', () => {
-    observed.link = strictLink(process.env.LNM_ADDON);
+    // An asan build also imports from the sanitizer runtime it was linked against.
+    const allowed = ['libSystem', 'libc++', 'executable', ...(addon.buildProbe === 'asan' ? ['libclang_rt.asan_osx_dynamic'] : [])];
+    observed.link = strictLink(process.env.LNM_ADDON, allowed);
     assert.deepEqual(observed.link.offenders, []);
   });
   check('TestObjectCpp roundtrip', () => {

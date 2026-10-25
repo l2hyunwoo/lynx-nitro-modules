@@ -1,0 +1,3 @@
+==35316==ERROR: AddressSanitizer: heap-use-after-free on address 0x… at pc 0x… bp 0x… sp 0x…
+READ of size 8 at 0x… thread T7
+SUMMARY: AddressSanitizer: heap-use-after-free vector.h:396 in std::__1::vector<std::__1::unique_ptr<Microsoft::NodeApiJsi::(anonymous namespace)::NodeApiJsiRuntime::NodeApiRefCountedPointerValue, Microsoft::NodeApiJsi::(anonymous namespace)::NodeApiJsiRuntime::NodeApiStackValueDeleter>, std::__1::allocator<std::__1::unique_ptr<Microsoft::NodeApiJsi::(anonymous namespace)::NodeApiJsiRuntime::NodeApiRefCountedPointerValue, Microsoft::NodeApiJsi::(anonymous namespace)::NodeApiJsiRuntime::NodeApiStackValueDeleter>>>::size[abi:nqe220106]() const

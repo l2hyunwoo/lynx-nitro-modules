@@ -26,6 +26,7 @@ napi_value stats(napi_env env, napi_callback_info) {
   set("releases", c.releases);
   set("leaks", c.leaks);
   set("cleanups", c.cleanups);
+  set("jsiEntriesInCleanup", c.jsiEntriesInCleanup);
   if (auto* host = EnvHost::find(env)) {
     set("released", host->released());
     set("detachStartedAt", millis(host->detachStartedAt));

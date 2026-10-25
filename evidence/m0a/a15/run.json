@@ -1,0 +1,14 @@
+{
+  "platform": "desktop",
+  "build": "asan",
+  "selection": "teardown-sync",
+  "deadline_s": 10,
+  "started_at": "2026-10-25T11:49:27.300Z",
+  "ended_at": "2026-10-25T11:49:29.442Z",
+  "duration_s": 2.14240725,
+  "exit_cause": "completed",
+  "exit_code": 0,
+  "signal": null,
+  "report_sha256": "d37afb69f3dea61914f453a2dfc09b9dbc1bc1bf2562ab65a775866e9181ce0f",
+  "build_probe": "asan"
+}
