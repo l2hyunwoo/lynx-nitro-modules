@@ -19,7 +19,8 @@ export const SUITES = {
   'teardown-sync': { budget_s: 10 },
   'reentrant-host': { budget_s: 30 },
   'detach-modes': { budget_s: 60 },
-  'finalizer-alloc': { budget_s: 60, node_args: ['--expose-gc'] },
+  // Holder frees are counted by the addon's operator delete, which ASan builds leave to the sanitizer.
+  'finalizer-alloc': { budget_s: 60, node_args: ['--expose-gc'], builds: ['debug'] },
 };
 
 function asanEnv() {
@@ -50,6 +51,10 @@ async function main() {
   for (const name of suites) {
     const suite = SUITES[name];
     if (!suite) throw new Error(`unknown suite: ${name}`);
+    if (suite.builds && !suite.builds.includes(options.build)) {
+      console.log(`N/A ${name} (runs only for build ${suite.builds.join(', ')})`);
+      continue;
+    }
     const dir = join(root, 'build/runs', `${stamp}-${name}-${variantName(options)}`);
     const { envelope, report, passed } = await supervise({
       build: options.build,
