@@ -1,0 +1,11 @@
+{
+  "criterion": "M0 A1",
+  "command": "bun run test:desktop -- --suite upstream-load",
+  "exit_code": 0,
+  "strict_link": "-undefined error -bundle_loader node; nm -m -u providers libSystem 36, libc++ 171, executable 12; dynamic lookup 0",
+  "TestObjectCpp_addNumbers_5_13": 18,
+  "registered": 1631,
+  "manifest": 1631,
+  "cases": {"skipped_before_run": 900, "passed": 726, "failed": 5, "stub_failures": 0},
+  "non_stub_failures_for_M1": "see report.json `failed`: GC reclaim, two Hermes-instrumentation cases, bundle JS version, `this`-binding message"
+}

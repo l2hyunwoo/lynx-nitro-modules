@@ -17,6 +17,8 @@ if(ASAN)
 endif()
 
 include(${REPO}/core/CMakeLists.txt)
+# Nitro enables its debug-only argument checks under DEBUG, as Xcode debug builds do (NitroDefines.hpp).
+target_compile_definitions(lynx_nitro_core PUBLIC DEBUG=1)
 # The desktop build reuses Nitro's Apple logger and thread helpers (macOS).
 target_sources(lynx_nitro_core PRIVATE
   ${PATCHED}/nitro-core/native/apple/src/NitroLogger.cpp

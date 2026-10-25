@@ -3,7 +3,9 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { writeFileSync } from 'node:fs';
 import { buildDesktop, variantName } from './build-desktop.mjs';
+import { buildTable } from './fixture-table.mjs';
 import { supervise } from './supervisor.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
@@ -11,6 +13,7 @@ const root = new URL('..', import.meta.url).pathname;
 // budget_s is the supervisor deadline for one suite process.
 export const SUITES = {
   smoke: { budget_s: 60 },
+  'upstream-load': { budget_s: 900, node_args: ['--expose-gc'] },
 };
 
 function asanEnv() {
@@ -33,6 +36,9 @@ async function main() {
   if (!suites.length) throw new Error('give --suite <name> or --selection full');
   const options = { build: values.build, jsi: values.jsi, disable: values['disable-patch'] ?? [] };
   const addon = buildDesktop(options);
+  // The fixture table decides desktop skips before any case runs (M0 R2).
+  const tablePath = join(root, 'build/fixture-table.json');
+  writeFileSync(tablePath, JSON.stringify(buildTable(), null, 2) + '\n');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   let failures = 0;
   for (const name of suites) {
@@ -45,7 +51,7 @@ async function main() {
       deadline_s: suite.budget_s,
       command: process.execPath,
       args: [...(suite.node_args ?? []), join(root, 'hosts/desktop/test', `${name}.cjs`)],
-      env: { LNM_ADDON: addon, ...(options.build === 'asan' ? asanEnv() : {}) },
+      env: { LNM_ADDON: addon, LNM_FIXTURE_TABLE: tablePath, ...(options.build === 'asan' ? asanEnv() : {}) },
       dir,
     });
     if (!passed) failures++;

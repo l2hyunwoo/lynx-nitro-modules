@@ -1,0 +1,54 @@
+{
+  "build_probe": "debug",
+  "passed": true,
+  "failures": [],
+  "suite": "upstream-load",
+  "observed": {
+    "link": {
+      "imported": 226,
+      "providers": {
+        "libSystem": 42,
+        "libc++": 172,
+        "executable": 12
+      },
+      "offenders": []
+    },
+    "addNumbers": 18,
+    "registered": 1631,
+    "manifest": 1631,
+    "cases": {
+      "total": 1631,
+      "skipped": 900,
+      "passed": 726,
+      "failed": 5,
+      "stub_failures": 0
+    }
+  },
+  "failed": {
+    "memory.Memory / TestObjectCpp / newTestObject() objects are reclaimed by JS GC": {
+      "status": "failed",
+      "stub": false,
+      "error": "AssertionError: HybridObjects still alive (baseline: 17, current: 102117): expected 102100 to be below 5500 |     at Proxy.assertBelow (runtime-tests.js:2363:12) |     at Proxy.methodWrapper (runtime-tests.js:1798:27)"
+    },
+    "memory.Memory / TestObjectCpp / NitroModules.updateMemorySize(obj) updates external memory pressure": {
+      "status": "failed",
+      "stub": false,
+      "error": "Error: Hermes instrumentation is unavailable! |     at getHermesExternalMemorySize (runtime-tests.js:7704:13) |     at NitroModules.updateMemorySize(obj) updates external memory pressure (runtime-tests.js:7777:39)"
+    },
+    "memory.NitroModules memory / NitroModules.createNativeArrayBuffer(...) reports external memory pressure": {
+      "status": "failed",
+      "stub": false,
+      "error": "Error: Hermes instrumentation is unavailable! |     at getHermesExternalMemorySize (runtime-tests.js:7704:13) |     at NitroModules.createNativeArrayBuffer(...) reports external memory pressure (runtime-tests.js:7791:37)"
+    },
+    "nitro-modules.NitroModules / version matches the nitro-core JS package": {
+      "status": "failed",
+      "stub": false,
+      "error": "AssertionError: expected false to equal true |     at Proxy.assertEqual (runtime-tests.js:2248:12) |     at Proxy.methodWrapper (runtime-tests.js:1798:27)"
+    },
+    "objects.HybridObject `this` binding / TestObjectCpp / a destructured method throws because `this` is unbound": {
+      "status": "failed",
+      "stub": false,
+      "error": "AssertionError: expected [Function] to throw error including '`this` is not bound!' but got 'Cannot call hybrid function `HybridTestObjectCppSpec.addNumbers(...)` - `this` does not have a NativeState! Suggestions:\\n- Did you accidentally destructure the `HybridObject`? (`const { addNumbers } = ...`)\\n- Did you call `dispose()` on the `HybridObject` before?- Did you accidentally call `addNumbers` on the prototype directly?' |     at Proxy.assertThrows (runtime-tests.js:2726:16) |     at Proxy.methodWrapper (runtime-tests.js:1798:27)"
+    }
+  }
+}
