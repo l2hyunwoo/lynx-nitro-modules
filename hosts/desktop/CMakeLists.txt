@@ -39,7 +39,7 @@ foreach(module nitro-test nitro-test-external)
 endforeach()
 
 add_library(lynx_nitro_desktop MODULE
-  addon.cpp probes.cpp probes-cancel.cpp probes-teardown.cpp probes-finalizer.cpp probes-memory.cpp probes-adapter.cpp probes-selection.cpp desktop-adapters.cpp ${STUBS_CPP} ${FIXTURE_SOURCES} ${EXTRA_SOURCES})
+  addon.cpp probes.cpp probes-cancel.cpp probes-graceful.cpp probes-teardown.cpp probes-finalizer.cpp probes-memory.cpp probes-adapter.cpp probes-selection.cpp desktop-adapters.cpp ${STUBS_CPP} ${FIXTURE_SOURCES} ${EXTRA_SOURCES})
 target_include_directories(lynx_nitro_desktop PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}
   ${UP}/nitro-test/cpp ${UP}/nitro-test/nitrogen/generated/shared/c++/include

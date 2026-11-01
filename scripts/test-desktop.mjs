@@ -15,6 +15,7 @@ export const SUITES = {
   smoke: { budget_s: 60 },
   'upstream-load': { budget_s: 900, node_args: ['--expose-gc'] },
   cancel: { budget_s: 60 },
+  'graceful-detach': { budget_s: 30 },
   // Spec A15 requires the whole suite to finish within 10 s.
   'teardown-sync': { budget_s: 10 },
   'reentrant-host': { budget_s: 30 },
