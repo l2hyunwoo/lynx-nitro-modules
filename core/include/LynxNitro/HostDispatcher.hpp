@@ -17,10 +17,24 @@ enum class DetachSite { OtherThread, Lifecycle, InTask };
 
 // Nitro Dispatcher for one napi_env: the core's own queue, pumped on the JS thread by a threadsafe function.
 // Cancellation is decided by this queue, never by threadsafe-function abort/finalize (spec R16).
-class HostDispatcher final : public margelo::nitro::Dispatcher {
+class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enable_shared_from_this<HostDispatcher> {
  public:
   // `onRelease` runs on the JS thread after cancelled closures are destroyed (spec R4 (b3)).
   static std::shared_ptr<HostDispatcher> create(napi_env env, std::function<void()> onRelease);
+
+  // A producer keeps this lease until it has queued its final completion and dropped its JSI captures.
+  class Request {
+    struct Key {};
+   public:
+    Request(Key, std::shared_ptr<HostDispatcher> owner) : owner_(std::move(owner)) {}
+    ~Request();
+    Request(const Request&) = delete;
+    Request& operator=(const Request&) = delete;
+   private:
+    friend class HostDispatcher;
+    std::shared_ptr<HostDispatcher> owner_;
+  };
+  std::shared_ptr<Request> beginRequest();
 
   void runSync(std::function<void()>&& function) override;
   void runAsync(std::function<void()>&& function) override;
@@ -35,6 +49,8 @@ class HostDispatcher final : public margelo::nitro::Dispatcher {
   // Close phase: rejects queued work and returns without waiting for the running task.
   // Release then runs now (Lifecycle) or on a later JS-thread turn (OtherThread, InTask).
   void close(DetachSite site);
+  // Producers must be quiescent; queued calls and their immediate reactions finish before release.
+  void drain();
   // Forced env end: no JS is possible, so waiters get errors and queued closures are leaked.
   void abandon();
   bool released();
@@ -44,6 +60,9 @@ class HostDispatcher final : public margelo::nitro::Dispatcher {
   void setHold(bool hold);
 
  private:
+  friend class EnvHost;
+  // Closes admission immediately; invokes onQuiescent on the JS thread after all leases end.
+  void stopRequests(std::function<void()> onQuiescent);
   struct Job {
     std::function<void()> run;
     std::function<void()> onCancel;
@@ -66,7 +85,11 @@ class HostDispatcher final : public margelo::nitro::Dispatcher {
   std::mutex mutex_;
   std::deque<Job> queue_;
   std::vector<Job> cancelled_;
+  size_t requests_ = 0;
+  bool acceptingRequests_ = true;
+  std::function<void()> onQuiescent_;
   bool closed_ = false;
+  bool draining_ = false;
   bool released_ = false;
   bool hold_ = false;
   napi_threadsafe_function tsfn_ = nullptr;

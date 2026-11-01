@@ -103,6 +103,16 @@ void EnvHost::detach(DetachSite site) {
   dispatcher_->close(dispatcher_->isOnDispatcher() ? site : DetachSite::OtherThread);
 }
 
+void EnvHost::shutdown() {
+  dispatcher_->stopRequests([this] { detachGracefully(); });
+}
+
+void EnvHost::detachGracefully() {
+  if (detached_.exchange(true)) return;
+  detachStartedAt = Clock::now();
+  dispatcher_->drain();
+}
+
 // Runs on the JS thread with no active JSI call, after the dispatcher destroyed cancelled closures.
 void EnvHost::releaseRuntime() {
   if (inCleanupHook()) ++counters().jsiEntriesInCleanup;

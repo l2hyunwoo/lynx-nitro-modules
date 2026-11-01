@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <stdexcept>
+#include <utility>
 
 namespace lynxnitro {
 
@@ -29,6 +30,32 @@ std::shared_ptr<HostDispatcher> HostDispatcher::create(napi_env env, std::functi
     throw std::runtime_error("napi_create_threadsafe_function failed");
   }
   return self;
+}
+
+std::shared_ptr<HostDispatcher::Request> HostDispatcher::beginRequest() {
+  std::lock_guard lock(mutex_);
+  if (!acceptingRequests_ || closed_ || draining_) throw std::runtime_error("HostClosing");
+  auto request = std::make_shared<Request>(Request::Key{}, shared_from_this());
+  ++requests_;
+  return request;
+}
+
+HostDispatcher::Request::~Request() {
+  {
+    std::lock_guard lock(owner_->mutex_);
+    --owner_->requests_;
+  }
+  owner_->wake();
+}
+
+void HostDispatcher::stopRequests(std::function<void()> onQuiescent) {
+  {
+    std::lock_guard lock(mutex_);
+    if (!acceptingRequests_ || closed_ || draining_) return;
+    acceptingRequests_ = false;
+    onQuiescent_ = std::move(onQuiescent);
+  }
+  wake();
 }
 
 bool HostDispatcher::isOnDispatcher() {
@@ -152,6 +179,15 @@ void HostDispatcher::abandon() {
   notify(notices);
 }
 
+void HostDispatcher::drain() {
+  {
+    std::lock_guard lock(mutex_);
+    if (closed_ || draining_) return;
+    draining_ = true;
+  }
+  wake();
+}
+
 bool HostDispatcher::released() {
   std::lock_guard lock(mutex_);
   return released_;
@@ -194,14 +230,24 @@ void HostDispatcher::pump(napi_env env, napi_value, void* context, void*) {
 // One job per threadsafe-function call, so Node runs its microtask checkpoint between jobs.
 void HostDispatcher::step() {
   Job job;
+  std::function<void()> onQuiescent;
   {
     std::lock_guard lock(mutex_);
     if (released_) return;
-    if (!closed_ && (hold_ || queue_.empty())) return;
-    if (!closed_) {
+    if (!closed_ && onQuiescent_ && requests_ == 0) {
+      onQuiescent = std::exchange(onQuiescent_, {});
+    }
+    if (!onQuiescent && !closed_ && !draining_ && (hold_ || queue_.empty())) return;
+    if (!onQuiescent && !closed_ && !queue_.empty()) {
       job = std::move(queue_.front());
       queue_.pop_front();
+    } else if (!onQuiescent && draining_) {
+      closed_ = true;
     }
+  }
+  if (onQuiescent) {
+    onQuiescent();
+    return;
   }
   if (inCleanupHook()) ++counters().jsiEntriesInCleanup;
   if (!job.run) {
@@ -224,6 +270,13 @@ void HostDispatcher::step() {
       }
     }
   }
+  // A later pump observes the queue after this job's JS microtask checkpoint.
+  bool draining;
+  {
+    std::lock_guard lock(mutex_);
+    draining = draining_;
+  }
+  if (draining) wake();
 }
 
 void HostDispatcher::release() {

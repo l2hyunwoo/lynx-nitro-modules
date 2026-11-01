@@ -40,6 +40,12 @@ napi_value now(napi_env env, napi_callback_info) {
   return number(env, millis(Clock::now()));
 }
 
+napi_value shutdown(napi_env env, napi_callback_info) {
+  EnvHost::find(env)->shutdown();
+  return undefined(env);
+}
+ExportRegistrar shutdownExport("shutdown", shutdown);
+
 ExportRegistrar r1("detach", detach);
 ExportRegistrar r2("stats", stats);
 ExportRegistrar r3("now", now);

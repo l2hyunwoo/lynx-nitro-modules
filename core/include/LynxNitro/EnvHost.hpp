@@ -39,6 +39,16 @@ class EnvHost {
   // Starts the two-phase detach once; later calls do nothing. From another thread the site is OtherThread.
   void detach(DetachSite site);
 
+  // Acquire before starting external work; keep the lease through its last dispatcher submission.
+  std::shared_ptr<HostDispatcher::Request> beginRequest() { return dispatcher_->beginRequest(); }
+  // Stops new requests, asynchronously waits for admitted producers, then detaches on the JS thread.
+  // The env must remain alive until released(); never block the JS thread waiting for a lease.
+  void shutdown();
+
+  // Stop external producers first. Runs queued work rather than cancelling it; no timeout guarantee.
+  // Delayed async completions must be awaited before calling this method.
+  void detachGracefully();
+
   facebook::jsi::Runtime& runtime() { return *runtime_; }
   bool released() const { return released_; }
   const std::shared_ptr<HostDispatcher>& dispatcher() const { return dispatcher_; }
