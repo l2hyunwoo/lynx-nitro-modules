@@ -106,8 +106,8 @@ napi_value cancelStart(napi_env env, napi_callback_info info) {
     auto tracker = std::make_shared<Tracker>(host);
     threads.emplace_back([&host, dispatcher, tracker]() mutable {
       detachFrom(host);
-      watch(dispatcher->runAsyncAwaitable([tracker]() { return 1; }), "after-close");
-      tracker.reset();
+      // The closure must hold the last reference, or this thread could destroy the tracker after the JS thread.
+      watch(dispatcher->runAsyncAwaitable([tracker = std::move(tracker)]() { return 1; }), "after-close");
       result->done = true;
     });
   } else if (name == "combined") {
