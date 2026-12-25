@@ -1,7 +1,7 @@
-// M0 R2 fixture table: {id: {desktop, android, ios}} for every upstream case, decided before execution.
+// Fixture table: {id: {desktop, android, ios}} for every upstream case, decided before execution.
 // A case is desktop:false when it can reach a Swift/Kotlin fixture: through its implementation key, a platform
 // class or registry id it references (directly or via module constants and helpers), or a C++ fixture member
-// whose signature or body depends on a platform wrapper (including the default factory of M0 R1 (b)).
+// whose signature or body depends on a platform wrapper (including the default factory).
 // Cases this analysis cannot map stay true everywhere, so they cannot be skipped.
 // Usage: node scripts/fixture-table.mjs [out.json]
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -10,7 +10,7 @@ import { Node, Project, SyntaxKind } from 'ts-morph';
 import { readStubClasses } from './gen-desktop-stubs.mjs';
 
 const root = new URL('..', import.meta.url).pathname;
-const standalone = join(root, 'upstream/tests/standalone');
+const standalone = join(root, 'tests/upstream');
 const PACKAGES = { 'nitro-test': 'nitro-test', 'nitro-test-external': 'nitro-test-external' };
 
 // Platform JS classes per package and their registry ids, from the generated Swift registrations.

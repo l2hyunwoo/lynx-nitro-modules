@@ -22,7 +22,7 @@ export function buildDesktop({ build = 'debug', jsi = 'hermes', disable = [] } =
   updatePatchedSources(join(out, 'src'), disable);
   execFileSync('node', [join(root, 'scripts/gen-desktop-stubs.mjs'), join(out, 'stubs.cpp')], { stdio: 'inherit' });
   const run = (args) => execFileSync('cmake', args, { stdio: ['ignore', 'inherit', 'inherit'] });
-  run(['-S', join(root, 'hosts/desktop'), '-B', join(out, 'cmake'), '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Debug',
+  run(['-S', join(root, 'tests/desktop'), '-B', join(out, 'cmake'), '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Debug',
     `-DPATCHED=${join(out, 'src')}`, `-DJSI_ROOT=${jsiRoot}`, `-DSTUBS_CPP=${join(out, 'stubs.cpp')}`,
     `-DNODE_EXECUTABLE=${process.execPath}`, `-DASAN=${build === 'asan' ? 'ON' : 'OFF'}`]);
   run(['--build', join(out, 'cmake')]);

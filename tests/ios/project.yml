@@ -1,0 +1,55 @@
+# iOS probe: PrimJS JSC Node-API env through LynxWeakNodeAPI, as Lynx iOS apps wire it.
+# Generated sources come from ../../build/ios/src (scripts/test-ios.mjs prepares them).
+name: LynxNitroProbe
+options:
+  bundleIdPrefix: io.github.l2hyunwoo.lynx.nitro
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    CLANG_CXX_LANGUAGE_STANDARD: c++20
+    GCC_PREPROCESSOR_DEFINITIONS: ["$(inherited)", "JSI_VERSION=21", "DEBUG=1"]
+targets:
+  LynxNitroProbe:
+    type: application
+    platform: iOS
+    sources: [App]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchStoryboardName: ""
+  LynxNitroProbeTests:
+    type: bundle.unit-test
+    platform: iOS
+    dependencies:
+      - target: LynxNitroProbe
+    sources:
+      - Tests
+      - path: ../../cpp/src
+      - path: ../../build/ios/src/node-api-jsi/src/NodeApiJsiRuntime.cpp
+      - path: ../../build/ios/src/node-api-jsi/src/ApiLoaders/NodeApi.cpp
+      - path: ../../build/ios/src/node-api-jsi/src/ApiLoaders/JSRuntimeApi.cpp
+      - path: ../../build/ios/src/nitro-core/native/cpp/src
+      - path: ../../build/ios/src/nitro-core/native/apple/src
+      - path: ../../third_party/jsi/jsi/jsi.cpp
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        # No pod headers: PrimJS and weak-node-api ship their own Node-API headers that clash with Node's.
+        OTHER_CFLAGS: ""
+        OTHER_CPLUSPLUSFLAGS: ""
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/../../cpp/include"
+          - "$(SRCROOT)/../../third_party/jsi"
+          - "$(SRCROOT)/../../build/ios/src/node-api-jsi/src"
+          - "$(SRCROOT)/../../third_party/node-api-jsi/node-api"
+          - "$(SRCROOT)/../../build/ios/src/nitro-core/native/cpp/include"
+          - "$(SRCROOT)/../../build/ios/src/nitro-core/native/apple/include"
+schemes:
+  LynxNitroProbe:
+    build:
+      targets:
+        LynxNitroProbe: all
+        LynxNitroProbeTests: [test]
+    test:
+      targets: [LynxNitroProbeTests]
