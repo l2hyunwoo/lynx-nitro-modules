@@ -1,10 +1,13 @@
+# Lynx publishes its iOS pods to its own specs repository; CocoaPods trunk stops at Lynx 4.0.3.
+source 'https://github.com/lynx-family/Specs.git'
+source 'https://cdn.cocoapods.org/'
 platform :ios, '15.0'
 # PrimJS and LynxWeakNodeAPI publish same-named Node-API headers; one Pods project would mix them
 # (Lynx explorer/darwin/ios/lynx-napi-addon.md).
 install! 'cocoapods', :generate_multiple_pod_projects => true
-# PrimJS 4.0.0 is the PrimJS pin of Lynx 4.0.3 on iOS; LynxWeakNodeAPI provides the standard napi_* symbols.
+# PrimJS 4.3.0 is the PrimJS pin of Lynx 4.3.0 on iOS; LynxWeakNodeAPI provides the standard napi_* symbols.
 target 'LynxNitroProbeTests' do
-  pod 'PrimJS', '4.0.0', :subspecs => ['quickjs', 'napi']
+  pod 'PrimJS', '4.3.0', :subspecs => ['quickjs', 'napi']
   pod 'LynxWeakNodeAPI', '0.0.6', :subspecs => ['core', 'primjs_bridge']
 end
 
