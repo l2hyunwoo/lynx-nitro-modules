@@ -4,13 +4,15 @@
 
 | Path | Contents |
 |---|---|
-| `cpp/` | The library: `EnvHost`, `HostDispatcher`, `JscNodeApiAdapter` |
+| `packages/lynx-nitro-modules/` | The library. `cpp/` holds the core: `EnvHost`, `HostDispatcher`, `JscNodeApiAdapter` |
 | `tests/desktop/` | Most changes are tested here: a Node addon (`cpp/`), its test suites (`suites/`) and the runner (`scripts/`) |
 | `tests/android/`, `tests/ios/` | Probe apps that run the core on PrimJS |
 | `tests/upstream/` | Nitro's own tests, copied by `sync:nitro`. Do not edit |
 | `patches/` | Patches for `nitro-core` and `node-api-jsi`, applied to a copy at build time |
 | `third_party/` | Hermes JSI (copied by `sync:nitro`) and the `node-api-jsi` submodule |
 | `scripts/` | Nitro sync and patch tools |
+
+Platform code for the library goes in its package too: `src/` for TypeScript, `android/` and `ios/` for native code.
 
 Build output, logs and test reports go to `build/`, which is not committed.
 

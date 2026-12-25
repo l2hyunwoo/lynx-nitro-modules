@@ -1,13 +1,11 @@
 {
-  "name": "lynx-nitro-modules",
+  "name": "lynx-nitro-modules-monorepo",
   "private": true,
-  "description": "Run Nitro Modules on Lynx through Node-API",
   "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/l2hyunwoo/lynx-nitro-modules.git"
-  },
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "sync:nitro": "node scripts/sync-nitro.mjs",
     "build:desktop": "node tests/desktop/scripts/build.mjs",
