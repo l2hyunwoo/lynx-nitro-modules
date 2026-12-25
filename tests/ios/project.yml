@@ -2,6 +2,7 @@
 # Generated sources come from ../../build/ios/src (scripts/test-ios.mjs prepares them).
 name: LynxNitroProbe
 options:
+  projectFormat: xcode15_0 # CocoaPods 1.15 cannot read newer project formats
   bundleIdPrefix: io.github.l2hyunwoo.lynx.nitro
   deploymentTarget:
     iOS: "15.0"
@@ -18,6 +19,7 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchStoryboardName: ""
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
   LynxNitroProbeTests:
     type: bundle.unit-test
     platform: iOS
