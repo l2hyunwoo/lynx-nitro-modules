@@ -1,4 +1,4 @@
-// Android probe: a Lynx 4.1.2 background runtime hands its PrimJS QuickJS napi_env to native probes.
+// Android probe: a Lynx 4.3.0 background runtime hands its PrimJS QuickJS napi_env to native probes.
 plugins { id 'com.android.application' }
 
 android {
@@ -23,9 +23,9 @@ android {
 }
 
 dependencies {
-  implementation 'org.lynxsdk.lynx:lynx:4.1.2'
-  implementation 'org.lynxsdk.lynx:lynx-jssdk:4.1.2'
-  implementation 'org.lynxsdk.lynx:primjs:4.1.1'
+  implementation 'org.lynxsdk.lynx:lynx:4.3.0'
+  implementation 'org.lynxsdk.lynx:lynx-jssdk:4.3.0'
+  implementation 'org.lynxsdk.lynx:primjs:4.3.0'
   // Nitro's shared ThreadPool.cpp attaches its threads to the JVM through fbjni on Android.
   implementation 'com.facebook.fbjni:fbjni:0.7.0'
   androidTestImplementation 'androidx.test:runner:1.6.2'
