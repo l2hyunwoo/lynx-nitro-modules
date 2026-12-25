@@ -1,0 +1,15 @@
+{
+  "name": "lynx-nitro-modules",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Run Nitro Modules on Lynx through Node-API",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/l2hyunwoo/lynx-nitro-modules.git",
+    "directory": "packages/lynx-nitro-modules"
+  },
+  "files": [
+    "cpp"
+  ]
+}

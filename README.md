@@ -36,7 +36,7 @@ A request that never ends keeps the runtime alive, because `shutdown()` has no t
 
 ### Build
 
-To build the core, include `cpp/CMakeLists.txt` and link `lynx_nitro_core`. `tests/desktop/CMakeLists.txt` is a complete example.
+To build the core, include `packages/lynx-nitro-modules/cpp/CMakeLists.txt` and link `lynx_nitro_core`. `tests/desktop/CMakeLists.txt` is a complete example.
 
 ## Status
 

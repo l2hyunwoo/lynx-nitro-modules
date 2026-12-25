@@ -27,7 +27,7 @@ targets:
       - target: LynxNitroProbe
     sources:
       - Tests
-      - path: ../../cpp/src
+      - path: ../../packages/lynx-nitro-modules/cpp/src
       - path: ../../build/ios/src/node-api-jsi/src/NodeApiJsiRuntime.cpp
       - path: ../../build/ios/src/node-api-jsi/src/ApiLoaders/NodeApi.cpp
       - path: ../../build/ios/src/node-api-jsi/src/ApiLoaders/JSRuntimeApi.cpp
@@ -41,7 +41,7 @@ targets:
         OTHER_CFLAGS: ""
         OTHER_CPLUSPLUSFLAGS: ""
         HEADER_SEARCH_PATHS:
-          - "$(SRCROOT)/../../cpp/include"
+          - "$(SRCROOT)/../../packages/lynx-nitro-modules/cpp/include"
           - "$(SRCROOT)/../../third_party/jsi"
           - "$(SRCROOT)/../../build/ios/src/node-api-jsi/src"
           - "$(SRCROOT)/../../third_party/node-api-jsi/node-api"
