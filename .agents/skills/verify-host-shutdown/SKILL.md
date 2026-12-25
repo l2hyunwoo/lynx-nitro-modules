@@ -14,12 +14,12 @@ the release, it must not die on the producer thread while the runtime still exis
 
 | 파일 | 심볼 | 성질 |
 |---|---|---|
-| cpp/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, close, drain, wake, step, release | Queue, lease and release order |
-| cpp/include/LynxNitro/HostDispatcher.hpp | HostDispatcher, Request | State behind one mutex |
-| cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime | Entry points and runtime release |
+| packages/lynx-nitro-modules/cpp/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, close, drain, wake, step, release | Queue, lease and release order |
+| packages/lynx-nitro-modules/cpp/include/LynxNitro/HostDispatcher.hpp | HostDispatcher, Request | State behind one mutex |
+| packages/lynx-nitro-modules/cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime | Entry points and runtime release |
 | README.md | Shutdown | The contract this check follows |
 
-- sync: cd90521
+- sync: 2f43f53
 
 ## Run
 
