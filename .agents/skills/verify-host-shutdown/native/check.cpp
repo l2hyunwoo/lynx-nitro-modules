@@ -76,7 +76,7 @@ struct Round {
   std::mutex earlyMutex;
   std::vector<std::weak_ptr<struct Capture>> early; // submitted before the end began
 };
-// Stands for a JSI capture: it must die on the JS thread, or after the runtime is gone (spec R4 (b4)).
+// Stands for a JSI capture: it must die on the JS thread, or after the runtime is gone.
 struct Capture {
   Round& r;
   explicit Capture(Round& round) : r(round) { ++r.liveCaptures; }

@@ -16,7 +16,7 @@ export const SUITES = {
   'upstream-load': { budget_s: 900, node_args: ['--expose-gc'] },
   cancel: { budget_s: 60 },
   'graceful-detach': { budget_s: 30 },
-  // Spec A15 requires the whole suite to finish within 10 s.
+  // Detach must never wait on its producers, so the whole suite finishes within 10 s.
   'teardown-sync': { budget_s: 10 },
   'reentrant-host': { budget_s: 30 },
   'detach-modes': { budget_s: 60 },
@@ -47,7 +47,7 @@ async function main() {
   if (!suites.length) throw new Error('give --suite <name> or --selection full');
   const options = { build: values.build, jsi: values.jsi, disable: values['disable-patch'] ?? [] };
   const addon = buildDesktop(options);
-  // The fixture table decides desktop skips before any case runs (M0 R2).
+  // The fixture table decides desktop skips before any case runs.
   const tablePath = join(root, 'build/fixture-table.json');
   writeFileSync(tablePath, JSON.stringify(buildTable(), null, 2) + '\n');
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -65,7 +65,7 @@ async function main() {
       selection: name,
       deadline_s: suite.budget_s,
       command: process.execPath,
-      args: [...(suite.node_args ?? []), join(root, 'hosts/desktop/test', `${name}.cjs`)],
+      args: [...(suite.node_args ?? []), join(root, 'tests/desktop/test', `${name}.cjs`)],
       env: { LNM_ADDON: addon, LNM_FIXTURE_TABLE: tablePath, ...(options.build === 'asan' ? asanEnv() : {}) },
       dir,
     });

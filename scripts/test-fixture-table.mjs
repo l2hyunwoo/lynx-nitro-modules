@@ -1,4 +1,4 @@
-// M0 A2: the fixture table marks platform-only cases, and the M0 check uses it to skip only on desktop.
+// The fixture table marks platform-only cases, and the desktop suite uses it to skip only on desktop.
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,7 +23,7 @@ const swiftKotlin = ids.filter((id) => id.split(' / ').includes('TestObjectSwift
 assert.ok(swiftKotlin.length > 600);
 for (const id of swiftKotlin) assert.deepEqual(row(id), PLATFORM_ONLY, id);
 
-// Patterns the spec names (M0 A2): a computed opposite implementation, global platform fixtures, the default factory.
+// Patterns that must be marked: a computed opposite implementation, global platform fixtures, the default factory.
 const cases = {
   'values.Variant edge cases / TestObjectCpp / getVariantHybrid(...) throws for the other TestObject implementation': PLATFORM_ONLY, // values.test.ts:1348-1354
   'values.Variants / TestObjectCpp / passAllEmptyObjectVariant(...) bounces a Base': PLATFORM_ONLY, // BASE, values.test.ts:29
@@ -41,13 +41,13 @@ for (const [id, expected] of Object.entries(cases)) {
 // No C++-only case is marked platform-only without a recorded reason.
 for (const id of ids) if (!table[id].desktop) assert.ok(reasons[id], id);
 
-// The M0 minimal check with this table: desktop skips are exactly the desktop:false rows.
+// The upstream suite with this table: desktop skips are exactly the desktop:false rows.
 const addon = buildDesktop({ build: 'debug' });
 const run = async (name, tableData) => {
   const tablePath = join(root, 'build', `fixture-table-${name}.json`);
   writeFileSync(tablePath, JSON.stringify({ table: tableData }));
   const dir = join(root, 'build/runs', `fixture-table-${name}-${Date.now()}`);
-  const result = await supervise({ build: 'debug', selection: 'upstream-load', deadline_s: 900, command: process.execPath, args: ['--expose-gc', join(root, 'hosts/desktop/test/upstream-load.cjs')], env: { LNM_ADDON: addon, LNM_FIXTURE_TABLE: tablePath }, dir });
+  const result = await supervise({ build: 'debug', selection: 'upstream-load', deadline_s: 900, command: process.execPath, args: ['--expose-gc', join(root, 'tests/desktop/test/upstream-load.cjs')], env: { LNM_ADDON: addon, LNM_FIXTURE_TABLE: tablePath }, dir });
   return { ...result, report: JSON.parse(readFileSync(join(dir, 'report.json'), 'utf8')) };
 };
 const real = await run('real', table);

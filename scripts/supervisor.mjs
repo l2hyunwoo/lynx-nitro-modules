@@ -1,4 +1,4 @@
-// M0 minimal execution supervisor (M0 R8, contract R0 minimal envelope).
+// Minimal execution supervisor.
 // Runs one child, enforces the deadline, and writes run.json next to the child's report.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';

@@ -1,2 +1,0 @@
-jsc adjust(0) before=0; adjust(+64 MiB) returned 67108864; adjust(0) after=0
-core napi_adjust_external_memory calls for a 64 MiB Nitro ArrayBuffer: 0

@@ -1,8 +1,0 @@
-{
-  "criterion": "M0 A5",
-  "command": "node scripts/test-ios-probe.mjs (xcodebuild test -workspace M0Probe.xcworkspace -scheme M0Probe -destination 'platform=iOS Simulator,name=iPhone 17 Pro')",
-  "adapter_on": {"exit_code": 0, "result": "TEST SUCCEEDED, 4/4 passed", "xcresult": "result-adapter-1792933086798.xcresult"},
-  "adapter_off": {"command_suffix": "--no-adapter (TEST_RUNNER_LNM_JSC_ADAPTER=0)", "exit_code": 1, "failed": ["testStringWithInnerNulKeepsLength (JS length 1)", "testNegativeBigIntIsNotLosslessUint64 (lossless true)"], "passed": ["testInt64AndUint64BoundsRoundTrip"], "xcresult": "result-no-adapter-1792932936092.xcresult"},
-  "env": "PrimJS 4.0.0 (7296488c) JSC Node-API env via napi_new_env + napi_attach_jsc, LynxWeakNodeAPI 0.0.6, deployment target iOS 15.0 (strtoull/strtoll path), Xcode 27.1, iPhone 17 Pro simulator",
-  "not_run": "iOS 18+ deployment target branch (JSValueToUInt64, lossless always true); a full Lynx app"
-}

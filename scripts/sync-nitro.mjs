@@ -1,4 +1,4 @@
-// Pins nitro-core/nitrogen to npm `alpha-nightly`, regenerates the upstream test snapshot and records sync-state.json.
+// Pins nitro-core/nitrogen to npm `alpha-nightly`, regenerates the upstream test snapshot and records the result in tests/upstream/sync-state.json.
 // Usage: node scripts/sync-nitro.mjs [--dry-run]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,30 +12,32 @@ const cache = join(root, '.cache');
 const dryRun = process.argv.includes('--dry-run');
 const sh = (cmd, args, opts = {}) => (execFileSync(cmd, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], ...opts }) ?? '').trim();
 const git = (...args) => sh('git', args);
+const STATE = 'tests/upstream/sync-state.json';
 const readJson = (path, fallback) => (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback);
 const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + '\n');
 
-// Upstream paths copied into upstream/. The Nitrogen input (specs/*.nitro.ts) and its generated bindings live here.
+// Paths under UPSTREAM_TESTS copied into tests/upstream/. The Nitrogen input and its generated bindings live here.
+const UPSTREAM_TESTS = 'tests/standalone';
 const SNAPSHOT = [
-  'tests/standalone/nitro-test/nitro.json',
-  'tests/standalone/nitro-test/package.json',
-  'tests/standalone/nitro-test/src',
-  'tests/standalone/nitro-test/specs',
-  'tests/standalone/nitro-test/cpp',
-  'tests/standalone/nitro-test/nitrogen/generated',
-  'tests/standalone/nitro-test-external/nitro.json',
-  'tests/standalone/nitro-test-external/package.json',
-  'tests/standalone/nitro-test-external/specs',
-  'tests/standalone/nitro-test-external/cpp',
-  'tests/standalone/nitro-test-external/nitrogen/generated',
-  'tests/standalone/test-runner/js',
-  'tests/standalone/test-runner/build/runtime-tests.js',
-  'tests/standalone/test-runner/build/runtime-tests.json',
-  'tests/standalone/test-runner/build/runtime-test-skips.json',
+  'nitro-test/nitro.json',
+  'nitro-test/package.json',
+  'nitro-test/src',
+  'nitro-test/specs',
+  'nitro-test/cpp',
+  'nitro-test/nitrogen/generated',
+  'nitro-test-external/nitro.json',
+  'nitro-test-external/package.json',
+  'nitro-test-external/specs',
+  'nitro-test-external/cpp',
+  'nitro-test-external/nitrogen/generated',
+  'test-runner/js',
+  'test-runner/build/runtime-tests.js',
+  'test-runner/build/runtime-tests.json',
+  'test-runner/build/runtime-test-skips.json',
 ];
 
 export function inputsDigest(treeish) {
-  const lines = git('ls-tree', '-r', treeish).split('\n').filter((line) => !line.endsWith('\tsync-state.json'));
+  const lines = git('ls-tree', '-r', treeish).split('\n').filter((line) => !line.endsWith(`\t${STATE}`));
   return createHash('sha256').update(lines.join('\n') + '\n').digest('hex');
 }
 
@@ -64,8 +66,8 @@ function main() {
     process.exit(2);
   }
   const pkgPath = join(root, 'package.json');
-  const pinPath = join(root, 'upstream/pin.json');
-  const statePath = join(root, 'sync-state.json');
+  const pinPath = join(root, 'tests/upstream/pin.json');
+  const statePath = join(root, STATE);
   const pkg = readJson(pkgPath);
   const pin = readJson(pinPath, {});
   const state = readJson(statePath, null);
@@ -115,7 +117,7 @@ function main() {
     }
     pkg.devDependencies = { ...pkg.devDependencies, 'nitro-core': latest, nitrogen: latest };
     writeJson(pkgPath, pkg);
-    mkdirSync(join(root, 'upstream'), { recursive: true });
+    mkdirSync(dirname(pinPath), { recursive: true });
     writeJson(pinPath, { nitro: commit, hermes });
     sh(process.env.BUN ?? 'bun', ['install'], { stdio: ['ignore', 'inherit', 'inherit'] });
   });
@@ -130,8 +132,9 @@ function main() {
     const opts = { cwd: nitroDir, env, stdio: ['ignore', 'inherit', 'inherit'] };
     sh(bun, ['install', '--frozen-lockfile', '--ignore-scripts'], opts);
     sh(bun, ['run', 'test:prepare'], opts);
-    rmSync(join(root, 'upstream/tests'), { recursive: true, force: true });
-    for (const path of SNAPSHOT) cpSync(join(nitroDir, path), join(root, 'upstream', path), { recursive: true });
+    const snapshot = join(root, 'tests/upstream');
+    for (const suite of new Set(SNAPSHOT.map((path) => path.split('/')[0]))) rmSync(join(snapshot, suite), { recursive: true, force: true });
+    for (const path of SNAPSHOT) cpSync(join(nitroDir, UPSTREAM_TESTS, path), join(snapshot, path), { recursive: true });
   });
 
   run('test', () => {
@@ -141,10 +144,10 @@ function main() {
 
   const status = Object.values(stages).every((s) => s === 'passed') ? 'complete' : 'incomplete';
   const failed = Object.values(stages).some((s) => s === 'failed');
-  git('add', '-A', '--', '.', ':!sync-state.json');
+  git('add', '-A', '--', '.', `:!${STATE}`);
   const digest = inputsDigest(git('write-tree'));
   writeJson(statePath, { version: latest, status, stages, inputs_digest: digest });
-  git('add', 'sync-state.json');
+  git('add', STATE);
   git('commit', '-q', '-m', `chore(sync): nitro ${latest}`);
   for (const [name, value] of Object.entries(stages)) console.log(`${name}: ${value}`);
   console.log(`status: ${status}`);

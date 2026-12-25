@@ -1,0 +1,19 @@
+platform :ios, '15.0'
+# PrimJS and LynxWeakNodeAPI publish same-named Node-API headers; one Pods project would mix them
+# (Lynx explorer/darwin/ios/lynx-napi-addon.md).
+install! 'cocoapods', :generate_multiple_pod_projects => true
+# PrimJS 4.0.0 is the PrimJS pin of Lynx 4.0.3 on iOS; LynxWeakNodeAPI provides the standard napi_* symbols.
+target 'LynxNitroProbeTests' do
+  pod 'PrimJS', '4.0.0', :subspecs => ['quickjs', 'napi']
+  pod 'LynxWeakNodeAPI', '0.0.6', :subspecs => ['core', 'primjs_bridge']
+end
+
+# Pods inherit the app's deployment target; below 18.0 PrimJS JSC takes its strtoull/strtoll BigInt path.
+post_install do |installer|
+  installer.generated_projects.each do |project|
+    project.targets.each do |target|
+      target.build_configurations.each { |config| config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0' }
+    end
+    project.save
+  end
+end

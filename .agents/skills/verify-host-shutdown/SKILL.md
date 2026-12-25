@@ -14,9 +14,9 @@ the release, it must not die on the producer thread while the runtime still exis
 
 | 파일 | 심볼 | 성질 |
 |---|---|---|
-| core/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, close, drain, wake, step, release | Queue, lease and release order |
-| core/include/LynxNitro/HostDispatcher.hpp | HostDispatcher, Request | State behind one mutex |
-| core/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime | Entry points and runtime release |
+| cpp/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, close, drain, wake, step, release | Queue, lease and release order |
+| cpp/include/LynxNitro/HostDispatcher.hpp | HostDispatcher, Request | State behind one mutex |
+| cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime | Entry points and runtime release |
 | docs/graceful-shutdown.md | beginRequest, shutdown | The contract this check follows |
 
 - sync: a49b1d9

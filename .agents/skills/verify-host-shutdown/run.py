@@ -6,7 +6,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
-SOURCE = ROOT / 'core/src/HostDispatcher.cpp'
+SOURCE = ROOT / 'cpp/src/HostDispatcher.cpp'
 SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
 SAFE = 'NothingLeftQueued NoTaskAfterRelease NoClosureDiesDuringRelease'
 # name: (Detach, invariants, check that shutdown ends)
