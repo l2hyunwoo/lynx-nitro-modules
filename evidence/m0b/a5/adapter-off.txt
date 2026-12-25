@@ -1,7 +1,0 @@
-Passed testInt64AndUint64BoundsRoundTrip
-Failed testNegativeBigIntIsNotLosslessUint64
-    ((negative.getBigInt(rt).isUint64(rt)) is false) failed
-    ((margelo::nitro::JSIConverter<uint64_t>::fromJSI(rt, negative)) throws) failed: did not throw - Nitro's uint64 setter rejects a negative BigInt
-Failed testStringWithInnerNulKeepsLength
-    ((wrapper.getProperty(rt, "length").asNumber()) equal to (3.0)) failed: ("1") is not equal to ("3")
-    ((margelo::nitro::JSIConverter<std::string>::fromJSI(rt, jsi::Value(rt, string)) == input) is true) failed
