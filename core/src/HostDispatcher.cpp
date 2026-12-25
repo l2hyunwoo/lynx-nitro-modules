@@ -97,10 +97,10 @@ void HostDispatcher::enqueue(Job&& job) {
     if (!closed_) {
       queue_.push_back(std::move(job));
     } else {
-      // Spec R4 (a)/(b4): never run work submitted after t0. Until release its closure waits to die on the JS thread;
-      // after release its Nitro references are already invalidated, so it may die here.
+      // Spec R4 (a)/(b4): never run work submitted after t0. Until the runtime is gone its closure waits to die on the
+      // JS thread; after that its Nitro references are already invalidated, so it may die here.
       notices.push_back(takeNotice(job));
-      if (!released_) cancelled_.push_back(std::move(job));
+      if (!runtimeGone_) cancelled_.push_back(std::move(job));
     }
   }
   if (notices.empty()) {
@@ -170,6 +170,7 @@ void HostDispatcher::abandon() {
     std::lock_guard lock(mutex_);
     closed_ = true;
     released_ = true;
+    runtimeGone_ = true;
     for (auto& job : queue_) leaked->push_back(std::move(job));
     for (auto& job : cancelled_) leaked->push_back(std::move(job));
     queue_.clear();
@@ -290,6 +291,12 @@ void HostDispatcher::release() {
   }
   garbage.clear(); // JSI values die on the JS thread while the runtime is alive (spec R4 (b3)).
   onRelease_();
+  {
+    std::lock_guard lock(mutex_);
+    runtimeGone_ = true;
+    garbage.swap(cancelled_);
+  }
+  garbage.clear(); // Submitted during onRelease_(), so no other thread may destroy them.
   napi_release_threadsafe_function(tsfn_, napi_tsfn_release);
 }
 
