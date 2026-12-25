@@ -18,7 +18,7 @@ Build output, logs and test reports go to `build/`, which is not committed.
 
 ## Setup
 
-You need macOS, Node 22, [Bun](https://bun.sh), CMake and Ninja.
+You need macOS, Node 22, [Bun](https://bun.sh) 1.4 or later, CMake and Ninja.
 
 ```sh
 git submodule update --init
