@@ -90,7 +90,8 @@ class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enab
   std::function<void()> onQuiescent_;
   bool closed_ = false;
   bool draining_ = false;
-  bool released_ = false;
+  bool released_ = false;    // no more wakes; set before onRelease_ runs
+  bool runtimeGone_ = false; // set after onRelease_ returned, or when the env ended without release
   bool hold_ = false;
   napi_threadsafe_function tsfn_ = nullptr;
   std::thread::id js_ = std::this_thread::get_id();
