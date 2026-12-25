@@ -73,7 +73,7 @@ def model(jar, out, name):
 def native(out, name, source, modes, rounds, seed):
     exe = out / f'check-{name}'
     build = subprocess.run([os.environ.get('CXX', 'clang++'), '-std=c++20', '-g', '-O1', '-pthread', '-fsanitize=thread',
-                            f'-I{HERE / "native/stubs"}', f'-I{ROOT / "core/include"}', str(HERE / 'native/check.cpp'), str(source),
+                            f'-I{HERE / "native/stubs"}', f'-I{ROOT / "cpp/include"}', str(HERE / 'native/check.cpp'), str(source),
                             '-o', str(exe)], capture_output=True, text=True)
     if build.returncode:
         (out / f'code-{name}.log').write_text(build.stderr)

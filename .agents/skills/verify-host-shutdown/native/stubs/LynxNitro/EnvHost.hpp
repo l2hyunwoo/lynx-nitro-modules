@@ -1,4 +1,4 @@
-// Mirrors EnvHost::shutdown/detach/detachGracefully (core/src/EnvHost.cpp) without a JSI runtime.
+// Mirrors EnvHost::shutdown/detach/detachGracefully (cpp/src/EnvHost.cpp) without a JSI runtime.
 #pragma once
 #include <LynxNitro/HostDispatcher.hpp>
 #include <atomic>
