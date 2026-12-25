@@ -1,0 +1,26 @@
+{
+  "name": "lynx-nitro-modules",
+  "private": true,
+  "description": "Run Nitro Modules on Lynx through Node-API",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/l2hyunwoo/lynx-nitro-modules.git"
+  },
+  "type": "module",
+  "scripts": {
+    "sync:nitro": "node scripts/sync-nitro.mjs",
+    "build:desktop": "node tests/desktop/scripts/build.mjs",
+    "test:desktop": "node tests/desktop/scripts/run.mjs",
+    "test:desktop:asan": "node tests/desktop/scripts/run.mjs --build=asan",
+    "test:fixture-table": "node tests/desktop/scripts/test-fixture-table.mjs",
+    "test:supervisor": "node tests/desktop/scripts/test-supervisor.mjs",
+    "test:android": "node tests/android/run.mjs",
+    "test:ios": "node tests/ios/run.mjs"
+  },
+  "devDependencies": {
+    "nitro-core": "1.0.0-alpha.nightly.100.g107f6fc66597",
+    "nitrogen": "1.0.0-alpha.nightly.100.g107f6fc66597",
+    "ts-morph": "28.0.0"
+  }
+}

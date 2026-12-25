@@ -1,0 +1,35 @@
+--- a/src/NodeApiJsiRuntime.cpp
++++ b/src/NodeApiJsiRuntime.cpp
+@@ -1735,10 +1735,7 @@
+     void *nativeState{};
+     CHECK_NAPI(
+         jsrApi_->napi_remove_wrap(env_, getNodeApiValue(obj), &nativeState));
+-    if (nativeState != nullptr) {
+-      std::shared_ptr<jsi::NativeState> oldState{std::move(
+-          *reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(nativeState))};
+-    }
++    delete reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(nativeState);
+   }
+ 
+   if (state) {
+@@ -1747,8 +1744,7 @@
+         getNodeApiValue(obj),
+         new std::shared_ptr<jsi::NativeState>(std::move(state)),
+         [](node_api_nogc_env /*env*/, void *data, void * /*finalize_hint*/) {
+-          std::shared_ptr<jsi::NativeState> oldState{std::move(
+-              *reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(data))};
++          delete reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(data);
+         },
+         nullptr,
+         nullptr));
+@@ -1950,9 +1946,7 @@
+       data,
+       size,
+       [](node_api_nogc_env /*env*/, void * /*data*/, void *finalizeHint) {
+-        std::shared_ptr<jsi::MutableBuffer> buffer{
+-            std::move(*reinterpret_cast<std::shared_ptr<jsi::MutableBuffer> *>(
+-                finalizeHint))};
++        delete reinterpret_cast<std::shared_ptr<jsi::MutableBuffer> *>(finalizeHint);
+       },
+       new std::shared_ptr<jsi::MutableBuffer>{std::move(buffer)},
+       &result));

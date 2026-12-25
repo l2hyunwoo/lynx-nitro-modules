@@ -1,0 +1,167 @@
+{
+  "array-buffers.ArrayBuffer edge cases / TestObjectCpp / getBufferLastItem({}) throws \"is not an ArrayBuffer\"": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "array-buffers.ArrayBuffer edge cases / TestObjectCpp / getBufferLastItem(number) throws \"not even an object\"": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "array-buffers.ArrayBuffer edge cases / TestObjectCpp / getBufferLastItem(Uint8Array) throws a TypedArray hint": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem(...) reads 128 as an unsigned byte": {
+    "android": "Existing main exclusion: !isKotlinSignedByte"
+  },
+  "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem(...) reads 255 as an unsigned byte": {
+    "android": "Existing main exclusion: !isKotlinSignedByte"
+  },
+  "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem({}) throws \"is not an ArrayBuffer\"": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem(number) throws \"not even an object\"": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem(Uint8Array) throws a TypedArray hint": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.C++ only / TestObjectCpp / bounceAnyHybrid(...) throws for undefined": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.C++ only / TestObjectCpp / rawJsiFunc(...) throws for a `this` without NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.C++ only / TestObjectCpp / rawJsiFunc(...) throws for a different HybridObject as `this`": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.External HybridObject conversions / TestObjectCpp / bounceExternalHybrid({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.External HybridObject conversions / TestObjectCpp / bounceExternalHybrid(another HybridObject type) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.External HybridObject conversions / TestObjectCpp / bounceExternalStruct({}) throws for the missing object": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.External HybridObject conversions / TestObjectSwiftKotlin / bounceExternalHybrid({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.External HybridObject conversions / TestObjectSwiftKotlin / bounceExternalHybrid(another HybridObject type) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "interop.External HybridObject conversions / TestObjectSwiftKotlin / bounceExternalStruct({}) throws for the missing object": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "nitro-modules.NitroModules with a HybridObject / TestObjectCpp / box({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "nitro-modules.NitroModules with a HybridObject / TestObjectSwiftKotlin / box({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject `this` binding / TestObjectCpp / a destructured method throws because `this` is unbound": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject `this` binding / TestObjectCpp / a method called on another HybridObject type throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject `this` binding / TestObjectCpp / a method called on the prototype throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject `this` binding / TestObjectSwiftKotlin / a destructured method throws because `this` is unbound": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject `this` binding / TestObjectSwiftKotlin / a method called on another HybridObject type throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject `this` binding / TestObjectSwiftKotlin / a method called on the prototype throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectCpp / a method call after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectCpp / a property read after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectCpp / a property write after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectCpp / dispose() twice throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectCpp / toString() after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectSwiftKotlin / a method call after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectSwiftKotlin / a property read after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectSwiftKotlin / a property write after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectSwiftKotlin / dispose() twice throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject dispose() / TestObjectSwiftKotlin / toString() after dispose() throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject equals() / TestObjectCpp / equals({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject equals() / TestObjectCpp / equals(undefined) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject equals() / TestObjectSwiftKotlin / equals({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject equals() / TestObjectSwiftKotlin / equals(undefined) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject members / TestObjectCpp / __type is \"HybridObject<name>\" in debug": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject members / TestObjectCpp / prototype is frozen in debug": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject members / TestObjectSwiftKotlin / __type is \"HybridObject<name>\" in debug": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.HybridObject members / TestObjectSwiftKotlin / prototype is frozen in debug": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance casts / TestObjectCpp / bounceBase({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance casts / TestObjectCpp / bounceBase(another HybridObject type) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance casts / TestObjectCpp / bounceChild(Base) throws": {
+    "release": "Existing main exclusion: NitroModules.buildType === 'debug'"
+  },
+  "objects.Inheritance casts / TestObjectCpp / bounceChildBase(Base) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance casts / TestObjectSwiftKotlin / bounceBase({}) throws because it has no NativeState": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance casts / TestObjectSwiftKotlin / bounceBase(another HybridObject type) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance casts / TestObjectSwiftKotlin / bounceChild(Base) throws": {
+    "release": "Existing main exclusion: NitroModules.buildType === 'debug'"
+  },
+  "objects.Inheritance casts / TestObjectSwiftKotlin / bounceChildBase(Base) throws": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance prototypes / TestObjectCpp / createBase() prototype chain is Base, HybridObject": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance prototypes / TestObjectCpp / createChild() prototype chain is Child, Base, HybridObject": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance prototypes / TestObjectSwiftKotlin / createBase() prototype chain is Base, HybridObject": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  },
+  "objects.Inheritance prototypes / TestObjectSwiftKotlin / createChild() prototype chain is Child, Base, HybridObject": {
+    "release": "Existing main exclusion: IS_DEBUG"
+  }
+}
