@@ -9,7 +9,6 @@ package com.margelo.nitro.test
 
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
-import java.util.Objects
 
 
 /**
@@ -22,18 +21,14 @@ data class UnsignedScalar(
   @Keep
   val value: ULong
 ) {
-
-
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
     if (other !is UnsignedScalar) return false
-    return Objects.deepEquals(this.value, other.value)
+    return this.value == other.value
   }
 
   override fun hashCode(): Int {
-    return arrayOf<Any?>(
-      value
-    ).contentDeepHashCode()
+    return this.value.hashCode()
   }
 
   companion object {
@@ -44,8 +39,9 @@ data class UnsignedScalar(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(value: Long): UnsignedScalar {
-      return UnsignedScalar(value.toULong())
+    @JvmName("fromCpp")
+    private fun fromCpp(value: ULong): UnsignedScalar {
+      return UnsignedScalar(value)
     }
   }
 }

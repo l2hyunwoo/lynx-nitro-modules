@@ -9,10 +9,7 @@ package com.margelo.nitro.test
 
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
-import java.util.Objects
 import com.margelo.nitro.core.Callback
-import com.margelo.nitro.utils.mapToArray
-import com.margelo.nitro.utils.mapToLongArray
 
 /**
  * Represents the JavaScript object/struct "UnsignedValues".
@@ -39,61 +36,25 @@ data class UnsignedValues(
   @Keep
   val callbacks: Array<Callback<(value: ULong) -> ULong>>
 ) {
-  @DoNotStrip
-  @Keep
-  @Suppress("unused", "FunctionName")
-  private fun getOptionalUnsigned_cxx(): Long? {
-    return optionalUnsigned?.let { it.toLong() }
-  }
-
-  @DoNotStrip
-  @Keep
-  @Suppress("unused", "FunctionName")
-  private fun getValues_cxx(): LongArray {
-    return values.mapToLongArray { __item -> __item.toLong() }
-  }
-
-  @DoNotStrip
-  @Keep
-  @Suppress("unused", "FunctionName")
-  private fun getNested_cxx(): Array<LongArray> {
-    return nested.mapToArray<Array<ULong>, LongArray> { __item -> __item.mapToLongArray { __item -> __item.toLong() } }
-  }
-
-  @DoNotStrip
-  @Keep
-  @Suppress("unused", "FunctionName")
-  private fun getRecord_cxx(): Map<String, Long?> {
-    return record.mapValues { (_, __value) -> __value?.let { it.toLong() } }
-  }
-
-  @DoNotStrip
-  @Keep
-  @Suppress("unused", "FunctionName")
-  private fun getCallbacks_cxx(): Array<Callback_uint64_t_uint64_t> {
-    return callbacks.mapToArray<Callback<(value: ULong) -> ULong>, Callback_uint64_t_uint64_t> { __item -> Callback_uint64_t_uint64_t.fromKotlin(__item) }
-  }
-
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
     if (other !is UnsignedValues) return false
-    return Objects.deepEquals(this.unsignedValue, other.unsignedValue)
-      && Objects.deepEquals(this.optionalUnsigned, other.optionalUnsigned)
-      && Objects.deepEquals(this.values, other.values)
-      && Objects.deepEquals(this.nested, other.nested)
-      && Objects.deepEquals(this.record, other.record)
-      && Objects.deepEquals(this.callbacks, other.callbacks)
+    return this.unsignedValue == other.unsignedValue
+      && (this.optionalUnsigned == null && other.optionalUnsigned == null || this.optionalUnsigned != null && other.optionalUnsigned != null && this.optionalUnsigned == other.optionalUnsigned)
+      && this.values.contentDeepEquals(other.values)
+      && this.nested.contentDeepEquals(other.nested)
+      && this.record == other.record
+      && this.callbacks.contentDeepEquals(other.callbacks)
   }
 
   override fun hashCode(): Int {
-    return arrayOf<Any?>(
-      unsignedValue,
-      optionalUnsigned,
-      values,
-      nested,
-      record,
-      callbacks
-    ).contentDeepHashCode()
+    var result = this.unsignedValue.hashCode()
+    result = 31 * result + (if (this.optionalUnsigned != null) this.optionalUnsigned.hashCode() else 0)
+    result = 31 * result + this.values.contentDeepHashCode()
+    result = 31 * result + this.nested.contentDeepHashCode()
+    result = 31 * result + this.record.hashCode()
+    result = 31 * result + this.callbacks.contentDeepHashCode()
+    return result
   }
 
   companion object {
@@ -104,8 +65,9 @@ data class UnsignedValues(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(unsignedValue: Long, optionalUnsigned: Long?, values: LongArray, nested: Array<LongArray>, record: Map<String, Long?>, callbacks: Array<Callback_uint64_t_uint64_t>): UnsignedValues {
-      return UnsignedValues(unsignedValue.toULong(), optionalUnsigned?.let { it.toULong() }, values.mapToArray<ULong> { __item -> __item.toULong() }, nested.mapToArray<LongArray, Array<ULong>> { __item -> __item.mapToArray<ULong> { __item -> __item.toULong() } }, record.mapValues { (_, __value) -> __value?.let { it.toULong() } }, callbacks.mapToArray<Callback_uint64_t_uint64_t, Callback<(value: ULong) -> ULong>> { __item -> __item })
+    @JvmName("fromCpp")
+    private fun fromCpp(unsignedValue: ULong, optionalUnsigned: ULong?, values: Array<ULong>, nested: Array<Array<ULong>>, record: Map<String, ULong?>, callbacks: Array<Callback<(value: ULong) -> ULong>>): UnsignedValues {
+      return UnsignedValues(unsignedValue, optionalUnsigned, values, nested, record, callbacks)
     }
   }
 }

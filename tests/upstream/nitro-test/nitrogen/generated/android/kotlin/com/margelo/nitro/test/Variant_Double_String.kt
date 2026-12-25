@@ -56,17 +56,9 @@ sealed class Variant_Double_String private constructor(@DoNotStrip private val i
     @JvmName("createFirst")
     @DoNotStrip
     fun create(value: Double): Variant_Double_String = First(value)
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_0(value: Double): Variant_Double_String = First(value)
     @JvmStatic
     @JvmName("createSecond")
     @DoNotStrip
     fun create(value: String): Variant_Double_String = Second(value)
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_1(value: String): Variant_Double_String = Second(value)
   }
 }

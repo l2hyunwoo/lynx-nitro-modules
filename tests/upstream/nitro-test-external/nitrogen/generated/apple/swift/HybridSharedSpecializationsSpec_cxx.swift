@@ -7,6 +7,7 @@
 internal import NitroModules
 internal import CxxStdlib
 internal import NitroTestExternalAppleCxx
+internal import NitroModulesAppleCxx
 
 /**
  * A class implementation that bridges HybridSharedSpecializationsSpec over to C++.
@@ -249,6 +250,18 @@ public final class HybridSharedSpecializationsSpec_cxx {
     do {
       let value = try __implementation.callNumberPromiseCallback(callback: callback.load(as: margelo.nitro.test.external.swift_bridge.Callback_Promise_double_.self))
       __outResult.initializeMemory(as: margelo.nitro.test.external.swift_bridge.Promise_double.self, repeating: value.toCpp(), count: 1)
+      return bridge.Result_void.withValue()
+    } catch {
+      return bridge.Result_void.withError(error.toCpp())
+    }
+  }
+
+  public final func bounceCallbackStruct(value: SharedCallbackStruct, __onResult: UnsafeRawPointer) -> bridge.Result_void {
+    do {
+      let value = try __implementation.bounceCallbackStruct(value: value)
+      withUnsafePointer(to: value) { pointer in
+        margelo.nitro.SwiftResultConsumer.consume(__onResult, UnsafeRawPointer(pointer))
+      }
       return bridge.Result_void.withValue()
     } catch {
       return bridge.Result_void.withError(error.toCpp())

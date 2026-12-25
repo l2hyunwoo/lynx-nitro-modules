@@ -9,7 +9,6 @@ package com.margelo.nitro.test
 
 import androidx.annotation.Keep
 import com.facebook.proguard.annotations.DoNotStrip
-import java.util.Objects
 import com.margelo.nitro.core.Callback
 
 /**
@@ -25,25 +24,17 @@ data class JsStyleStruct(
   @Keep
   val onChanged: Callback<(num: Double) -> Unit>
 ) {
-  @DoNotStrip
-  @Keep
-  @Suppress("unused", "FunctionName")
-  private fun getOnChanged_cxx(): Callback_void_double {
-    return Callback_void_double.fromKotlin(onChanged)
-  }
-
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
     if (other !is JsStyleStruct) return false
-    return Objects.deepEquals(this.value, other.value)
-      && Objects.deepEquals(this.onChanged, other.onChanged)
+    return this.value.toBits() == other.value.toBits()
+      && this.onChanged == other.onChanged
   }
 
   override fun hashCode(): Int {
-    return arrayOf<Any?>(
-      value,
-      onChanged
-    ).contentDeepHashCode()
+    var result = this.value.hashCode()
+    result = 31 * result + this.onChanged.hashCode()
+    return result
   }
 
   companion object {
@@ -54,7 +45,7 @@ data class JsStyleStruct(
     @Keep
     @Suppress("unused")
     @JvmStatic
-    private fun fromCpp(value: Double, onChanged: Callback_void_double): JsStyleStruct {
+    private fun fromCpp(value: Double, onChanged: Callback<(num: Double) -> Unit>): JsStyleStruct {
       return JsStyleStruct(value, onChanged)
     }
   }

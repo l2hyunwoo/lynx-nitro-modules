@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0-alpha.nightly.100.g107f6fc66597",
+  "version": "1.0.0-nightly.145.g8bde43445887",
   "status": "complete",
   "stages": {
     "pin": "passed",
@@ -7,5 +7,5 @@
     "generate": "passed",
     "test": "passed"
   },
-  "inputs_digest": "65b36ecd2b8ac8b2185a0074222d4d14bcda5a10640fa36b73f7a15958a856b7"
+  "inputs_digest": "7353dede5bf6ce61d60bf6088aa0c08ab2d5537c41a5ed659d1a2232cbd71eb5"
 }

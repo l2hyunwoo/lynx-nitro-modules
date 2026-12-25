@@ -29,7 +29,7 @@ namespace margelo::nitro::test {
   }
 
   jni::local_ref<JCoreTypesVariant> JCoreTypesVariant_impl::First::create(jni::alias_ref<JArrayBuffer::JavaPart> value) {
-    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JArrayBuffer::JavaPart>)>("fromCpp_0");
+    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JArrayBuffer::JavaPart>)>("createFirst");
     return method(JCoreTypesVariant::javaClassStatic(), value);
   }
 
@@ -38,18 +38,18 @@ namespace margelo::nitro::test {
     return getFieldValue(field);
   }
 
-  jni::local_ref<JCoreTypesVariant> JCoreTypesVariant_impl::Second::create(jni::alias_ref<margelo::nitro::test::JCallback_void_double::JavaPart> value) {
-    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<margelo::nitro::test::JCallback_void_double::JavaPart>)>("fromCpp_1");
+  jni::local_ref<JCoreTypesVariant> JCoreTypesVariant_impl::Second::create(jni::alias_ref<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>> value) {
+    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>>)>("createSecond");
     return method(JCoreTypesVariant::javaClassStatic(), value);
   }
 
   JCoreTypesVariant_impl::Second::Value JCoreTypesVariant_impl::Second::getValue() const {
-    static const auto field = javaClassStatic()->getField<margelo::nitro::test::JCallback_void_double::JavaPart>("value");
+    static const auto field = javaClassStatic()->getField<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>>("value");
     return getFieldValue(field);
   }
 
   jni::local_ref<JCoreTypesVariant> JCoreTypesVariant_impl::Third::create(jni::alias_ref<JWrappedJsStruct> value) {
-    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JWrappedJsStruct>)>("fromCpp_2");
+    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JWrappedJsStruct>)>("createThird");
     return method(JCoreTypesVariant::javaClassStatic(), value);
   }
 
@@ -59,7 +59,7 @@ namespace margelo::nitro::test {
   }
 
   jni::local_ref<JCoreTypesVariant> JCoreTypesVariant_impl::Fourth::create(jni::alias_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> value) {
-    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JTypedPromise<jni::local_ref<jni::JDouble>>>)>("fromCpp_3");
+    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JTypedPromise<jni::local_ref<jni::JDouble>>>)>("createFourth");
     return method(JCoreTypesVariant::javaClassStatic(), value);
   }
 
@@ -69,7 +69,7 @@ namespace margelo::nitro::test {
   }
 
   jni::local_ref<JCoreTypesVariant> JCoreTypesVariant_impl::Fifth::create(jni::alias_ref<JAnyJSON> value) {
-    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JAnyJSON>)>("fromCpp_4");
+    static const auto method = JCoreTypesVariant::javaClassStatic()->getStaticMethod<jni::local_ref<JCoreTypesVariant>(jni::alias_ref<JAnyJSON>)>("createFifth");
     return method(JCoreTypesVariant::javaClassStatic(), value);
   }
 
