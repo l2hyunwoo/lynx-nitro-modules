@@ -19,7 +19,7 @@ the release, it must not die on the producer thread while the runtime still exis
 | cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime | Entry points and runtime release |
 | docs/graceful-shutdown.md | beginRequest, shutdown | The contract this check follows |
 
-- sync: a49b1d9
+- sync: 8a8b2fe
 
 ## Run
 
