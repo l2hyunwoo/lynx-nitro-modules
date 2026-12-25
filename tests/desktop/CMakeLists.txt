@@ -49,6 +49,7 @@ add_library(lynx_nitro_desktop MODULE
   cpp/probes-adapter.cpp
   cpp/probes-selection.cpp
   cpp/desktop-adapters.cpp
+  cpp/upstream-globals.cpp
   ${STUBS_CPP} ${FIXTURE_SOURCES} ${EXTRA_SOURCES})
 target_include_directories(lynx_nitro_desktop PRIVATE
   ${CMAKE_CURRENT_LIST_DIR}/cpp
