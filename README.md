@@ -43,8 +43,8 @@ To build the core, include `packages/lynx-nitro-modules/cpp/CMakeLists.txt` and 
 | Engine | Tested with | State |
 |---|---|---|
 | Node (V8) | Node addon on macOS, debug and ASan | Nitro's C++ tests run, with up to 5 known failures |
-| PrimJS JSC | iOS simulator | Strings and BigInts convert correctly with `JscNodeApiAdapter` |
-| PrimJS QuickJS | Android emulator, Lynx 4.1.2 | Attaches. The engine does not count the memory of native `ArrayBuffer`s |
+| PrimJS JSC | iOS simulator, PrimJS 4.3.0 | Strings and BigInts convert correctly with `JscNodeApiAdapter` |
+| PrimJS QuickJS | Android emulator, Lynx 4.3.0 | Attaches. The engine does not count the memory of native `ArrayBuffer`s |
 
 Linux, physical devices and iOS 18+ deployment targets are not tested.
 
