@@ -14,6 +14,7 @@
     "test:desktop:asan": "node scripts/test-desktop.mjs --build=asan",
     "test:fixture-table": "node scripts/test-fixture-table.mjs",
     "test:supervisor": "node scripts/test-supervisor.mjs",
+    "test:android": "node scripts/test-android.mjs",
     "test:ios": "node scripts/test-ios.mjs"
   },
   "devDependencies": {
