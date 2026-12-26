@@ -8,7 +8,7 @@ after(() => addon.detach('task'))
 const core = await import('nitro-core')
 const lynx = await import('lynx-nitro-modules')
 
-test('every export is the value nitro-core exports', () => {
+test('the native exports are the ones nitro-core exports', () => {
   assert.deepEqual(Object.keys(lynx).sort(), Object.keys(core).sort())
   for (const name of ['NitroModules', 'HybridObject', 'NitroModulesProxy']) assert.equal(lynx[name], core[name], name)
 })

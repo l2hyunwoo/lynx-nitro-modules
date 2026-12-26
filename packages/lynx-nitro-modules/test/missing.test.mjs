@@ -4,13 +4,15 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { inspect } from 'node:util'
 
+const globalsBefore = Reflect.ownKeys(globalThis)
 const { HybridObject, NitroModules, NitroModulesProxy } = await import('lynx-nitro-modules')
 
 test('nitro-core itself cannot be imported without native', async () => {
   await assert.rejects(import('nitro-core'), /must be installed/)
 })
 
-test('importing leaves the global alone', () => {
+test('importing adds no globals', () => {
+  assert.deepEqual(Reflect.ownKeys(globalThis), globalsBefore)
   assert.equal('NitroModulesProxy' in globalThis, false)
 })
 
@@ -38,9 +40,10 @@ test('using a class names it and says what to install', () => {
   ]) {
     assert.throws(use, (error) => {
       assert.ok(error.message.startsWith(`Cannot use ${name}: Nitro is not installed`), error.message)
-      for (const part of ['LynxNitro.install(', 'LynxNitro.setup()', 'LynxNitro.install(on:)', 'background thread']) {
-        assert.ok(error.message.includes(part), `missing ${part}`)
-      }
+      assert.match(error.message, /^\* Android: .*`LynxNitro\.install\(\.\.\.\)`/m)
+      assert.match(error.message, /^\* iOS: .*`LynxNitro\.setup\(\)`.*`LynxNitro\.install\(on:\)`/m)
+      assert.match(error.message, /^\* ReactLynx: .*background thread/m)
+      assert.match(error.message, /^\* Web and tests: importing is safe/m)
       return true
     })
   }
@@ -58,7 +61,7 @@ test('tools can look at the exports without triggering the error', async () => {
     inspect(value, { showProxy: false })
     String(value)
     JSON.stringify({ value })
-    assert.equal(value.$$typeof, undefined)
+    for (const key of ['$$typeof', '__esModule', '_isMockFunction', '@@__IMMUTABLE_ITERABLE__@@']) assert.equal(value[key], undefined)
     assert.equal(await Promise.resolve(value), value)
   }
 })

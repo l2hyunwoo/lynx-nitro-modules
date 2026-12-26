@@ -13,12 +13,12 @@ export function missingNativeError(what: string): Error {
 }
 
 // Bundlers, test runners and Fast Refresh read these keys from every export they see.
-const PROBED_KEYS = new Set(['$$typeof', '__esModule', 'then', 'toJSON', 'displayName', 'asymmetricMatch', 'nodeType'])
+const PROBED_KEYS = /^(?:[$@_].*|then|toJSON|displayName|asymmetricMatch|nodeType|tagName)$/
 
 function throwOnUse<T extends object>(target: T, name: string): T {
   return new Proxy(target, {
     get(object, key, receiver) {
-      if (typeof key === 'symbol' || key in object || PROBED_KEYS.has(key)) return Reflect.get(object, key, receiver)
+      if (typeof key === 'symbol' || key in object || PROBED_KEYS.test(key)) return Reflect.get(object, key, receiver)
       throw missingNativeError(`${name}.${key}`)
     },
   })
