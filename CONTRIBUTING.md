@@ -50,6 +50,7 @@ Each desktop suite writes its report and logs to `build/runs/`. CI uploads that 
 | `nitro-core/0001-dispatcher-cancel-notify` | Rejects awaitables that `detach()` cancels. `shutdown()` does not need it |
 | `node-api-jsi/0001-lifetime-token` | Stops callbacks from touching a runtime that is already destroyed |
 | `node-api-jsi/0002-finalizer-holders` | Frees the holder that each finalizer allocates |
+| `node-api-jsi/0006-runtime-teardown` | Frees the JSI values that a destroyed runtime left behind |
 
 To test without a patch, pass `--disable-patch`:
 

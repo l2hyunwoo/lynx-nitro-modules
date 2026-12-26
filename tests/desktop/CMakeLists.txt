@@ -59,6 +59,7 @@ add_library(lynx_nitro_desktop MODULE
   cpp/probes-delivery.cpp
   cpp/probes-teardown.cpp
   cpp/probes-finalizer.cpp
+  cpp/probes-runtime-teardown.cpp
   cpp/probes-memory.cpp
   cpp/probes-adapter.cpp
   cpp/probes-selection.cpp

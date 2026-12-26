@@ -1,5 +1,7 @@
 // Runs one PrimJS env with Nitro installed through EnvHost, as an app does.
 // Usage: host <engine> check <name>      one check of tests/shared/engine-checks.cpp
+//        host <engine> repeat <count> <name>   runs one check in <count> engines, one after another, and prints how many C++
+//                                        allocations are alive after each engine ended
 //        host <engine> run <script>...   evaluates the scripts in order, then runs timers and native tasks until JS calls exit(code)
 #include "engine-checks.hpp"
 #include "engine.hpp"
@@ -10,13 +12,16 @@
 #include <dlfcn.h>
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
 #include <deque>
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <new>
 #include <optional>
 #include <sstream>
 #include <stdexcept>
@@ -25,6 +30,21 @@
 
 using Microsoft::NodeApiJsi::FuncPtr;
 using Microsoft::NodeApiJsi::LibHandle;
+
+namespace {
+std::atomic<long> liveAllocations{0};
+}
+void* operator new(std::size_t size) {
+  void* pointer = std::malloc(size);
+  if (pointer == nullptr) throw std::bad_alloc();
+  ++liveAllocations;
+  return pointer;
+}
+void operator delete(void* pointer) noexcept {
+  if (pointer != nullptr) --liveAllocations;
+  std::free(pointer);
+}
+void operator delete(void* pointer, std::size_t) noexcept { operator delete(pointer); }
 
 namespace Microsoft::NodeApiJsi {
 LibHandle LibLoader::loadLib(const char*) { return nullptr; }
@@ -260,15 +280,15 @@ void runScripts(char** begin, char** end) {
   runLoop();
 }
 
-int run(int argc, char** argv) {
-  std::string mode = argc > 3 ? argv[2] : "";
-  if (mode != "check" && mode != "run") throw std::runtime_error("usage: host <engine> check <name> | host <engine> run <script>...");
-  env = static_cast<napi_env>(engine::create(argv[1], [](engine::Task task, void* data) {
+// Creates an engine with Nitro, runs `use` and ends both, as Lynx does when it closes a view.
+template <typename Use>
+void withEngine(const char* name, bool print, Use&& use) {
+  env = static_cast<napi_env>(engine::create(name, [](engine::Task task, void* data) {
     std::lock_guard lock(mutex);
     tasks.emplace_back(task, data);
     wake.notify_one();
   }));
-  std::printf("engine %s\n", engine::name().c_str());
+  if (print) std::printf("engine %s\n", engine::name().c_str());
   static Resolver primjs;
   static lynxnitro::JscNodeApiAdapter jsc(primjs);
   lynxnitro::EnvHost* host;
@@ -278,13 +298,7 @@ int run(int argc, char** argv) {
     host = &lynxnitro::EnvHost::attach(env, isJsc ? static_cast<Microsoft::NodeApiJsi::IFuncResolver&>(jsc) : primjs);
     throwPendingException();
   }
-  if (mode == "check") {
-    HandleScope scope;
-    lynxnitro::runEngineCheck(host->runtime(), argv[3]);
-    throwPendingException();
-  } else {
-    runScripts(argv + 3, argv + argc);
-  }
+  use(*host);
   for (auto& [id, timer] : timers) napi_delete_reference(env, timer.callback);
   {
     HandleScope scope;
@@ -293,6 +307,29 @@ int run(int argc, char** argv) {
   }
   engine::destroy();
   if (lynxnitro::counters().leaks != 0) throw std::runtime_error("the env ended with a leaked runtime");
+}
+
+int run(int argc, char** argv) {
+  std::string mode = argc > 3 ? argv[2] : "";
+  auto runCheck = [](const char* name) {
+    return [name](lynxnitro::EnvHost& host) {
+      HandleScope scope;
+      lynxnitro::runEngineCheck(host.runtime(), name);
+      throwPendingException();
+    };
+  };
+  if (mode == "check") {
+    withEngine(argv[1], true, runCheck(argv[3]));
+  } else if (mode == "repeat" && argc > 4) {
+    for (int i = 0; i < std::atoi(argv[3]); i++) {
+      withEngine(argv[1], i == 0, runCheck(argv[4]));
+      std::printf("alive %ld\n", liveAllocations.load());
+    }
+  } else if (mode == "run") {
+    withEngine(argv[1], true, [&](lynxnitro::EnvHost&) { runScripts(argv + 3, argv + argc); });
+  } else {
+    throw std::runtime_error("usage: host <engine> check <name> | host <engine> repeat <count> <name> | host <engine> run <script>...");
+  }
   return exitCode.value_or(0);
 }
 
