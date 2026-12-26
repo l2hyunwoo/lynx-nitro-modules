@@ -23,6 +23,7 @@ export const SUITES = {
   'memory-double-count': { budget_s: 60 },
   'jsc-adapter': { budget_s: 60 },
   'api-selection': { budget_s: 60 },
+  'two-envs': { budget_s: 60 },
   // Holder frees are counted by the addon's operator delete, which ASan builds leave to the sanitizer.
   'finalizer-alloc': { budget_s: 60, node_args: ['--expose-gc'], builds: ['debug'] },
 };

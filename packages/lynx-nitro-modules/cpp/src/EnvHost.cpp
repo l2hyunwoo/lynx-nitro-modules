@@ -86,7 +86,9 @@ EnvHost* EnvHost::find(napi_env env) {
 
 EnvHost::EnvHost(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver)
     : env_(env), api_(std::make_unique<Microsoft::NodeApiJsi::JSRuntimeApi>(&resolver)) {
+#ifndef NODE_API_JSI_ENV_TABLES
   Microsoft::NodeApiJsi::JSRuntimeApi::setCurrent(api_.get());
+#endif
   plain_ = Microsoft::NodeApiJsi::makeNodeApiJsiRuntime(env, api_.get(), [] {});
   runtime_ = std::make_unique<OwnedDataRuntime>(*plain_);
   dispatcher_ = HostDispatcher::create(env, [this] { releaseRuntime(); });
@@ -94,6 +96,9 @@ EnvHost::EnvHost(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver)
   if (napi_add_env_cleanup_hook(env, &EnvHost::onEnvCleanup, this) != napi_ok) {
     throw std::runtime_error("napi_add_env_cleanup_hook failed");
   }
+#ifdef NODE_API_JSI_ENV_TABLES
+  Microsoft::NodeApiJsi::JSRuntimeApi::setForEnv(env, api_.get());
+#endif
   ++counters().attaches;
 }
 
@@ -142,9 +147,13 @@ void EnvHost::onEnvCleanup(void* data) {
     ++counters().leaks;
     std::fprintf(stderr, "[lynx-nitro] env ended without detach; JSI runtime leaked\n");
   }
+#ifdef NODE_API_JSI_ENV_TABLES
+  Microsoft::NodeApiJsi::JSRuntimeApi::setForEnv(host->env_, nullptr);
+#else
   if (Microsoft::NodeApiJsi::JSRuntimeApi::current() == host->api_.get()) {
     Microsoft::NodeApiJsi::JSRuntimeApi::setCurrent(nullptr);
   }
+#endif
   delete host;
   cleanupHookActive = false;
 }

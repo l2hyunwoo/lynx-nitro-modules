@@ -7,6 +7,7 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace Microsoft::NodeApiJsi {
 LibHandle LibLoader::loadLib(const char* name) {
@@ -53,6 +54,13 @@ DesktopResolver& resolver() {
   return value;
 }
 
+namespace {
+thread_local Microsoft::NodeApiJsi::IFuncResolver* nextResolver = nullptr;
+}
+void attachNextEnvWith(Microsoft::NodeApiJsi::IFuncResolver* next) {
+  nextResolver = next;
+}
+
 std::vector<Export>& exports() {
   static std::vector<Export> value;
   return value;
@@ -70,7 +78,8 @@ napi_value init(napi_env env, napi_value exportsObject) {
     registerCppFixtures();
     registerStubs();
   });
-  EnvHost::attach(env, resolver());
+  auto* chosen = std::exchange(nextResolver, nullptr);
+  EnvHost::attach(env, chosen ? *chosen : resolver());
   std::vector<napi_property_descriptor> properties;
   for (const auto& item : exports()) {
     properties.push_back({item.name, nullptr, item.callback, nullptr, nullptr, nullptr, napi_default, nullptr});

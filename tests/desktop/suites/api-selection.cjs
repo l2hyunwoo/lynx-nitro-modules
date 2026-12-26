@@ -1,15 +1,16 @@
-// The table node-api-jsi uses must be the one of the env being called. LNM_WRONG_CURRENT=1 injects the
-// other table as current during the callback; that configuration must fail.
+// The table node-api-jsi uses must be the one of the runtime being called, whichever table is current on the thread.
 const assert = require('node:assert/strict');
 const { addon, check, finish } = require('./harness.cjs');
 
-const wrong = process.env.LNM_WRONG_CURRENT === '1';
-const r = addon.apiSelection(wrong);
-check('first unresolved call uses table A', () => assert.equal(r.firstCall, 'A'));
-check('A -> B -> A scopes select B, then A again', () => assert.equal(r.nested, 'BA'));
-check('host-function callback of the A runtime uses table A', () => {
-  assert.ok(r.callback.length > 0);
-  assert.match(r.callback, /^A+$/);
-});
-finish({ suite: 'api-selection', observed: { ...r, wrongCurrent: wrong } });
+const observed = {};
+for (const [name, wrongCurrent] of [['own table current', false], ['other table current', true]]) {
+  const r = (observed[name] = addon.apiSelection(wrongCurrent));
+  check(`${name}: first unresolved call uses table A`, () => assert.equal(r.firstCall, 'A'));
+  check(`${name}: A -> B -> A scopes select B, then A again`, () => assert.equal(r.nested, 'BA'));
+  check(`${name}: host-function callback of the A runtime uses table A`, () => {
+    assert.ok(r.callback.length > 0);
+    assert.match(r.callback, /^A+$/);
+  });
+}
+finish({ suite: 'api-selection', observed });
 addon.detach('task');
