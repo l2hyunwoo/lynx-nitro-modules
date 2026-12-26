@@ -13,16 +13,17 @@ SAFE = 'NothingLeftQueued NoTaskAfterRelease NoClosureDiesDuringRelease'
 MODELS = {
     'graceful': ('none', f'{SAFE} CompletionsRunBeforeRelease', True),
     'detach-other': ('other', SAFE, True),
-    'detach-lifecycle': ('lifecycle', SAFE, True),
+    'detach-lifecycle': ('lifecycle', f'{SAFE} LifecycleDetachReleases', True),
 }
 # name: configuration that must break
 MODEL_DEFECTS = {'lease-end-no-wake': 'graceful', 'ignore-leases': 'graceful', 'lease-ends-before-submit': 'graceful',
-                 'late-closure-ignores-release-window': 'detach-other'}
+                 'late-closure-ignores-release-window': 'detach-other', 'second-detach-ignored': 'detach-lifecycle'}
 # name: (modes to run, text in HostDispatcher.cpp, replacement). --self-test expects every one to fail.
 CODE_DEFECTS = {
     'lease-end-no-wake': ('graceful', '    --owner_->requests_;\n  }\n  owner_->wake();', '    --owner_->requests_;\n  }'),
     'ignore-leases': ('graceful', 'onQuiescent_ && requests_ == 0', 'onQuiescent_'),
     'late-closure-ignores-release-window': ('detach', 'if (!runtimeGone_) cancelled_', 'if (!released_) cancelled_'),
+    'second-detach-ignored': ('detach', 'if (closed_ && site != DetachSite::Lifecycle) return;', 'if (closed_) return;'),
     'late-job-dies-on-caller': ('detach', 'if (!runtimeGone_) cancelled_.push_back(std::move(job));', ''),
     'unlocked-wake': ('detach', '  std::lock_guard lock(mutex_);\n  if (!released_) napi_call', '  if (!released_) napi_call'),
     'closures-outlive-runtime': ('detach', '  garbage.clear(); // JSI values die', '  // JSI values die'),

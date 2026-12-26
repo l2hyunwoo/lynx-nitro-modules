@@ -139,10 +139,12 @@ void HostDispatcher::notify(std::vector<Notice>& notices) noexcept {
 }
 
 void HostDispatcher::close(DetachSite site) {
+  // A lifecycle detach can finish and the env can end while this call still notifies on another thread.
+  auto self = shared_from_this();
   std::vector<Notice> notices;
   {
     std::lock_guard lock(mutex_);
-    if (closed_) return;
+    if (closed_ && site != DetachSite::Lifecycle) return;
     closed_ = true;
     // Closures move to cancelled_ under the same lock, so a release racing with this close still destroys them.
     for (auto& job : queue_) {

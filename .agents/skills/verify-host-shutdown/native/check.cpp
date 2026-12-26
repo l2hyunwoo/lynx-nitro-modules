@@ -191,7 +191,13 @@ static void playRound(Mode mode, std::mt19937& rng) {
   const auto deadline = Clock::now() + std::chrono::seconds(3);
   bool lifecycle = mode == DetachLifecycle;
   while (true) {
-    if (lifecycle && stopped && rng() % 4 == 0) { lifecycle = false; r.endStarted = true; host.detach(DetachSite::Lifecycle); }
+    if (lifecycle && stopped && rng() % 4 == 0) {
+      lifecycle = false;
+      r.endStarted = true;
+      if (rng() % 2) host.detach(DetachSite::InTask); // a detach that has not released yet
+      host.detach(DetachSite::Lifecycle);
+      if (r.runtimeAlive) fail("a lifecycle detach returned before the release");
+    }
     bool call = false, finalize = false;
     {
       std::unique_lock lock(f->m);

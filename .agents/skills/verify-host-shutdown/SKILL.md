@@ -9,6 +9,7 @@ A graceful shutdown runs every completion that a lease holder submits, and then 
 An immediate detach runs or cancels each submission exactly once.
 A closure passed to `runAsync` dies on the JS thread before the runtime is released. If it is submitted during or after
 the release, it must not die on the producer thread while the runtime still exists.
+A lifecycle detach returns only after the release, even when another detach started first.
 
 ## 커버
 
@@ -19,7 +20,7 @@ the release, it must not die on the producer thread while the runtime still exis
 | packages/lynx-nitro-modules/cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime | Entry points and runtime release |
 | README.md | Shutdown | The contract this check follows |
 
-- sync: 2f43f53
+- sync: 7697cbe
 
 ## Run
 
@@ -55,7 +56,7 @@ In `--self-test`, `BREAKS` lines are expected; read the last line and the exit c
 | Submit / SubmitWake | `enqueue` (`runAsync`), `runSync` |
 | EndLease / EndLeaseWake | `Request::~Request` |
 | Shutdown / ShutdownWake | `EnvHost::shutdown`, `stopRequests` |
-| DetachClaim / DetachClose / DetachWake | `EnvHost::detach`, `close` |
+| DetachClaim / DetachClose / DetachWake | `EnvHost::detach`, `close`. A lifecycle detach also finishes an earlier one |
 | Step / FinishTask / JsWake | `step` |
 | DetachGracefully | `EnvHost::detachGracefully`, `drain` |
 | Release | `release`, up to `released_ = true` |

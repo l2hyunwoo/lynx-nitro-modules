@@ -47,7 +47,7 @@ class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enab
   bool isOnDispatcher() override;
 
   // Close phase: rejects queued work and returns without waiting for the running task.
-  // Release then runs now (Lifecycle) or on a later JS-thread turn (OtherThread, InTask).
+  // Release then runs now (Lifecycle, also when already closed) or on a later JS-thread turn (OtherThread, InTask).
   void close(DetachSite site);
   // Producers must be quiescent; queued calls and their immediate reactions finish before release.
   void drain();
