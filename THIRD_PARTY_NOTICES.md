@@ -1,6 +1,6 @@
 # Third-party notices
 
-This repository contains code from the projects below. The `node-api-jsi` submodule and the Gradle wrapper carry their own license files.
+This repository contains code from the projects below. The submodules (`node-api-jsi`, `simdutf`, `simdutf-swift`) and the Gradle wrapper carry their own license files.
 
 ## Hermes JSI
 

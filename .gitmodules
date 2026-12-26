@@ -1,3 +1,9 @@
 [submodule "third_party/node-api-jsi"]
 	path = third_party/node-api-jsi
 	url = https://github.com/microsoft/node-api-jsi.git
+[submodule "third_party/simdutf-swift"]
+	path = third_party/simdutf-swift
+	url = https://github.com/margelo/simdutf-swift.git
+[submodule "third_party/simdutf"]
+	path = third_party/simdutf
+	url = https://github.com/simdutf/simdutf.git

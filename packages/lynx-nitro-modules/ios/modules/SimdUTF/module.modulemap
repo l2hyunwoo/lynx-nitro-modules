@@ -1,0 +1,12 @@
+// nitro-core imports the SwiftPM package SimdUTF. A pod is one Swift module, so its Swift sources are compiled into
+// NitroModules, and these modules provide its C functions and satisfy the import.
+module CSimdUTF {
+  header "../../vendor/simdutf-swift/Sources/CSimdUTF/include/CSimdUTF.h"
+  header "../../vendor/simdutf-swift/Sources/CSimdUTF/include/SimdUTFBridge.h"
+  export *
+}
+module SimdUTF {
+  use CSimdUTF
+  header "module-placeholder.h"
+  export *
+}

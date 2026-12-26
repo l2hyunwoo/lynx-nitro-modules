@@ -1,0 +1,15 @@
+# Evaluated by run.mjs in a build directory per linkage. LNM_LINKAGE: "static" links static libraries,
+# "dynamic" is `use_frameworks!`.
+source 'https://github.com/lynx-family/Specs.git'
+source 'https://cdn.cocoapods.org/'
+platform :ios, '16.0'
+use_frameworks! if ENV['LNM_LINKAGE'] == 'dynamic'
+
+library = File.join(ENV.fetch('LNM_ROOT'), 'packages/lynx-nitro-modules')
+
+target 'IntegrationApp' do
+  pod 'NitroModules', :path => library
+  target 'IntegrationTests' do
+    inherit! :search_paths
+  end
+end
