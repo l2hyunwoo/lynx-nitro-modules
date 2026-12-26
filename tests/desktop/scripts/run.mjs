@@ -16,6 +16,7 @@ export const SUITES = {
   'upstream-load': { budget_s: 900, node_args: ['--expose-gc'] },
   cancel: { budget_s: 60 },
   'graceful-detach': { budget_s: 30 },
+  delivery: { budget_s: 120 },
   // Detach must never wait on its producers, so the whole suite finishes within 10 s.
   'teardown-sync': { budget_s: 10 },
   'reentrant-host': { budget_s: 30 },
