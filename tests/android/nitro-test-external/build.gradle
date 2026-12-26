@@ -1,0 +1,46 @@
+// Upstream's nitro-test-external fixture, built from its unmodified Nitrogen output.
+plugins {
+  id 'com.android.library'
+  id 'org.jetbrains.kotlin.android'
+}
+
+def upstream = file('../../upstream/nitro-test-external')
+def prefabHeaders = layout.buildDirectory.dir('generated/prefab-headers')
+def prepareHeaders = tasks.register('prepareHeaders', Sync) {
+  from(new File(upstream, 'nitrogen/generated/shared/c++/include'), new File(upstream, 'nitrogen/generated/android/c++/include'))
+  into prefabHeaders
+}
+tasks.configureEach {
+  if (name == 'preBuild' || name.startsWith('prefab')) dependsOn prepareHeaders
+}
+
+android {
+  namespace 'com.margelo.nitro.test.external'
+  compileSdk 35
+  ndkVersion '27.1.12297006'
+  defaultConfig {
+    minSdk 26
+    externalNativeBuild {
+      cmake {
+        arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+        abiFilters(*rootProject.property('lynxNitro.abis').split(','))
+      }
+    }
+  }
+  externalNativeBuild { cmake { path 'CMakeLists.txt' } }
+  buildFeatures {
+    prefab true
+    prefabPublishing true
+  }
+  prefab { NitroTestExternal { headers prefabHeaders.get().asFile.path } }
+  packaging { jniLibs { excludes += ['**/libc++_shared.so', '**/libfbjni.so', '**/libNitroModules.so'] } }
+  sourceSets { main { java.srcDirs += [new File(upstream, 'android/src/main/java')] } }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+}
+apply from: new File(upstream, 'nitrogen/generated/android/NitroTestExternal+autolinking.gradle')
+
+dependencies { api project(':lynx-nitro-modules') }

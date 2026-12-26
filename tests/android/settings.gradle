@@ -6,3 +6,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = 'lynx-nitro-android-probe'
 include ':app'
+include ':lynx-nitro-modules', ':nitro-test-external', ':nitro-test', ':host'
+project(':lynx-nitro-modules').projectDir = file('../../packages/lynx-nitro-modules/android')
