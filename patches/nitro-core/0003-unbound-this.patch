@@ -1,0 +1,109 @@
+--- a/native/cpp/include/NitroModules/HybridFunction.hpp
++++ b/native/cpp/include/NitroModules/HybridFunction.hpp
+@@ -238,72 +238,66 @@
+   }
+ 
+ private:
++  [[noreturn]] static void throwTypeError(jsi::Runtime& runtime, const std::string& message) {
++    jsi::Function typeError = runtime.global().getPropertyAsFunction(runtime, "TypeError");
++    throw jsi::JSError(runtime, typeError.callAsConstructor(runtime, jsi::String::createFromUtf8(runtime, message)));
++  }
++
++private:
+   /**
+    * Get the `NativeState` of the given `value`.
+    */
+   template <typename THybrid>
+   static inline std::shared_ptr<THybrid> getHybridObjectNativeState(jsi::Runtime& runtime, const jsi::Value& value,
+-                                                                    [[maybe_unused]] FunctionKind funcKind,
+-                                                                    [[maybe_unused]] const std::string& funcName) {
+-    // 1. Convert jsi::Value to jsi::Object
+-#ifdef NITRO_DEBUG
++                                                                    FunctionKind funcKind, const std::string& funcName) {
++    // 1. Convert jsi::Value to jsi::Object. PrimJS passes `undefined` when a method is called without its object.
+     if (!value.isObject()) [[unlikely]] {
+-      throw jsi::JSError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
+-                                      " - `this` is not bound! Suggestions:\n"
+-                                      "- Did you accidentally destructure the `HybridObject`? (`const { " +
+-                                      funcName +
+-                                      " } = ...`)\n"
+-                                      "- Did you call `dispose()` on the `HybridObject` before?"
+-                                      "- Did you accidentally call `" +
+-                                      funcName + "` on the prototype directly?");
++      throwTypeError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
++                                  " - `this` is not bound! Suggestions:\n"
++                                  "- Did you accidentally destructure the `HybridObject`? (`const { " +
++                                  funcName +
++                                  " } = ...`)\n"
++                                  "- Did you call `dispose()` on the `HybridObject` before?"
++                                  "- Did you accidentally call `" +
++                                  funcName + "` on the prototype directly?");
+     }
+-#endif
+     jsi::Object object = value.getObject(runtime);
+ 
+-    // 2. Check if it even has any kind of `NativeState`
+-#ifdef NITRO_DEBUG
+-    if (!object.hasNativeState(runtime)) [[unlikely]] {
+-      throw jsi::JSError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
+-                                      " - `this` does not have a NativeState! Suggestions:\n"
+-                                      "- Did you accidentally destructure the `HybridObject`? (`const { " +
+-                                      funcName +
+-                                      " } = ...`)\n"
+-                                      "- Did you call `dispose()` on the `HybridObject` before?"
+-                                      "- Did you accidentally call `" +
+-                                      funcName + "` on the prototype directly?");
+-    }
++    // 2. Get its `NativeState`, if it has one
++    std::shared_ptr<jsi::NativeState> nativeState;
++#ifndef NDEBUG
++    if (object.hasNativeState(runtime)) // JSI asserts this in `getNativeState`. Release builds save the second lookup.
+ #endif
+-
+-    // 3. Get `NativeState` from the jsi::Object and check if it is non-null
+-    std::shared_ptr<jsi::NativeState> nativeState = object.getNativeState(runtime);
+-#ifdef NITRO_DEBUG
++      nativeState = object.getNativeState(runtime);
+     if (nativeState == nullptr) [[unlikely]] {
+-      throw jsi::JSError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
+-                                      " - `this`'s `NativeState` is `null`, "
+-                                      "did you accidentally call `dispose()` on this object?");
++      throwTypeError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
++                                  " - `this` does not have a NativeState! Suggestions:\n"
++                                  "- Did you accidentally destructure the `HybridObject`? (`const { " +
++                                  funcName +
++                                  " } = ...`)\n"
++                                  "- Did you call `dispose()` on the `HybridObject` before?"
++                                  "- Did you accidentally call `" +
++                                  funcName + "` on the prototype directly?");
+     }
+-#endif
+ 
+-    // 4. Try casting it to our desired target type.
++    // 3. Try casting it to our desired target type.
+     if constexpr (std::is_final_v<THybrid>) {
+       // A final receiver must be the complete object. Validate its exact type, then recover
+       // its address without searching the inheritance hierarchy, even through virtual bases.
+       jsi::NativeState* nativePointer = nativeState.get();
+       if (nativePointer == nullptr || typeid(*nativePointer) != typeid(THybrid)) [[unlikely]] {
+-        throw jsi::JSError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
+-                                        " - `this` has a NativeState, but it's the wrong type!");
++        throwTypeError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
++                                    " - `this` has a NativeState, but it's the wrong type!");
+       }
+       auto* pointer = static_cast<THybrid*>(dynamic_cast<void*>(nativePointer));
+       return std::shared_ptr<THybrid>(std::move(nativeState), pointer);
+     } else {
+       // Abstract specs and other extensible receivers still need to accept derived objects.
+       std::shared_ptr<THybrid> hybridInstance = std::dynamic_pointer_cast<THybrid>(nativeState);
+-#ifdef NITRO_DEBUG
+       if (hybridInstance == nullptr) [[unlikely]] {
+-        throw jsi::JSError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
+-                                        " - `this` has a NativeState, but it's the wrong type!");
++        throwTypeError(runtime, "Cannot " + getHybridFuncDebugInfo<THybrid>(funcKind, funcName) +
++                                    " - `this` has a NativeState, but it's the wrong type!");
+       }
+-#endif
+       return hybridInstance;
+     }
+   }

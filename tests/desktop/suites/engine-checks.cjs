@@ -3,12 +3,14 @@
 const assert = require('node:assert/strict');
 const { addon, check, finish } = require('./harness.cjs');
 
-const NAMES = ['scripts', 'classes', 'objectsKeptByAFailingFunction', 'nativeStateIsPerObject', 'hostObjectsDoNotSeeNativeState'];
+const NAMES = ['scripts', 'classes', 'membersCheckThis', 'objectsKeptByAFailingFunction', 'nativeStateIsPerObject',
+  'hostObjectsDoNotSeeNativeState'];
 for (const name of NAMES) check(name, () => assert.equal(addon.engineCheck(name), ''));
 
 // An env with the differences of PrimJS: Node-API functions are not constructors, so the attach itself already runs a
 // script, and napi_wrap is not usable.
-const BUILTINS = ['Object', 'Array', 'Error', 'Symbol', 'Proxy', 'Promise', 'Function', 'BigInt', 'ArrayBuffer', 'String', 'Date', 'Map', 'Reflect'];
+const BUILTINS = ['Object', 'Array', 'Error', 'Symbol', 'Proxy', 'Promise', 'Function', 'BigInt', 'ArrayBuffer', 'String', 'Date', 'Map', 'Reflect',
+  'TypeError'];
 const load = (builtins) => {
   globalThis.__primJsGlobal = Object.fromEntries(builtins.map((name) => [name, globalThis[name]]));
   addon.usePrimJsLikeEnvForNextLoad();

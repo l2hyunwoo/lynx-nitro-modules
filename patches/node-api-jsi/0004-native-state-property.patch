@@ -93,7 +93,7 @@
  }
  
  jsi::Value NodeApiJsiRuntime::evaluateJavaScript(
-@@ -1712,44 +1753,65 @@
+@@ -1712,44 +1753,61 @@
  }
  
  #if JSI_VERSION >= 7
@@ -136,12 +136,9 @@
 -    return *reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(nativeState);
 -  } else {
 -    return std::shared_ptr<jsi::NativeState>();
+-  }
 +  NativeStateHolder *holder = getNativeStateHolder(getNodeApiValue(obj));
-+  // Nitro calls methods on the result without a check in release builds.
-+  if (holder == nullptr || holder->state == nullptr) {
-+    throw jsi::JSINativeException("The object has no native state");
-   }
-+  return holder->state;
++  return holder != nullptr ? holder->state : nullptr;
  }
  
  void NodeApiJsiRuntime::setNativeState(
@@ -180,7 +177,7 @@
          },
          nullptr,
          nullptr));
-@@ -2229,6 +2291,17 @@
+@@ -2229,6 +2287,17 @@
      NodeApiJsiRuntime & /*runtime*/) const noexcept {
    incRefCount();
    return const_cast<NodeApiRefCountedPointerValue *>(this);
@@ -198,7 +195,7 @@
  }
  
  napi_value NodeApiJsiRuntime::NodeApiRefCountedPointerValue::getValue(
-@@ -2242,8 +2315,7 @@
+@@ -2242,8 +2311,7 @@
    }
  
    JSRuntimeApi *jsrApi = JSRuntimeApi::current();
@@ -208,7 +205,7 @@
      CHECK_NAPI_ELSE_CRASH(
          jsrApi->napi_get_reference_value(runtime.getEnv(), ref_, &value_));
    } else {
-@@ -2346,10 +2418,7 @@
+@@ -2346,10 +2414,7 @@
    JSRuntimeApi *jsrApi = JSRuntimeApi::current();
    CHECK_ELSE_CRASH(value_ != nullptr, "value_ must not be null");
    CHECK_ELSE_CRASH(ref_ == nullptr, "ref_ must be null");
@@ -220,7 +217,7 @@
      napi_value obj{};
      CHECK_NAPI_ELSE_CRASH(jsrApi->napi_create_object(runtime.getEnv(), &obj));
      CHECK_NAPI_ELSE_CRASH(jsrApi->napi_set_named_property(
-@@ -2358,7 +2427,11 @@
+@@ -2358,7 +2423,11 @@
          jsrApi->napi_create_reference(runtime.getEnv(), obj, 1, &ref_));
    } else {
      CHECK_NAPI_ELSE_CRASH(
@@ -233,7 +230,7 @@
    }
    return this;
  }
-@@ -3359,6 +3432,18 @@
+@@ -3359,6 +3428,18 @@
      span<napi_value> args) {
    // args[0] - the Proxy target object.
    // args[1] - the property
