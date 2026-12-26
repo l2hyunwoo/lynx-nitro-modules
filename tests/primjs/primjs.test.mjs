@@ -54,7 +54,7 @@ describe('PrimJS', { concurrency: 3 }, () => {
             ['Calculator.divide(...): Cannot divide by zero'],
           ])
         })
-        // PrimJS never frees the two allocations of a threadsafe function, and each EnvHost has one.
+        // PrimJS keeps two allocations of a threadsafe function after its release, and each EnvHost has one.
         const memory = ['scripts', 'membersCheckThis'].map((check) => t.test(`nothing else stays allocated after an engine that ran ${check}`, async () => {
           const alive = [...(await host(type, engine, 'repeat', '30', check)).matchAll(/^alive (\d+)$/gm)].map(([, count]) => Number(count))
           assert.equal(alive.length, 30)
