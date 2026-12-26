@@ -47,7 +47,7 @@ targets:
       - LynxTests
       - path: ../../../build/ios/e2e.js
         buildPhase: resources
-      - path: js/known-failures.json
+      - path: ../../shared/known-failures.json
         buildPhase: resources
       - path: ../../../build/ios/runtime-tests.js
         buildPhase: resources

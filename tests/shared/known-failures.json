@@ -98,7 +98,7 @@
   "data.AnyJSON top-level values / TestObjectCpp / copyAnyMap(...) preserves every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "small positive exponent: expected +0 to deeply equal 1e-100",
-    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -106,7 +106,7 @@
   "data.AnyJSON top-level values / TestObjectCpp / mapRoundtrip(...) preserves every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "small positive exponent: expected +0 to deeply equal 1e-100",
-    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -114,7 +114,7 @@
   "data.AnyJSON top-level values / TestObjectSwiftKotlin / copyAnyMap(...) preserves every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "small positive exponent: expected +0 to deeply equal 1e-100",
-    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -122,7 +122,7 @@
   "data.AnyJSON top-level values / TestObjectSwiftKotlin / mapRoundtrip(...) preserves every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "small positive exponent: expected +0 to deeply equal 1e-100",
-    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -130,7 +130,7 @@
   "data.C++ AnyJSON native text / createJSON(...) parses every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "no matched low surrogate in string",
-    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -146,7 +146,7 @@
   "data.C++ AnyJSON native text / createJSONAsync(...) parses every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "no matched low surrogate in string",
-    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -162,7 +162,7 @@
   "data.C++ AnyJSON native text / createResolvedJSON(...) parses every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "no matched low surrogate in string",
-    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -178,7 +178,7 @@
   "data.C++ AnyJSON native text / pending JSON promises parse every JSON kind, nesting and escapes": {
     "kind": "fails",
     "error": "no matched low surrogate in string",
-    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair. The case stops here and does not show that JSON.parse also cuts a string at \\u0000.",
     "engines": [
       "quickjs"
     ]
@@ -194,17 +194,17 @@
   "memory.Memory / TestObjectCpp / NitroModules.updateMemorySize(obj) updates external memory pressure": {
     "kind": "fails",
     "error": "Hermes instrumentation is unavailable!",
-    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has."
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has. node-api-jsi also ignores the reported memory."
   },
   "memory.Memory / TestObjectSwiftKotlin / NitroModules.updateMemorySize(obj) updates external memory pressure": {
     "kind": "fails",
     "error": "Hermes instrumentation is unavailable!",
-    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has."
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has. node-api-jsi also ignores the reported memory."
   },
   "memory.NitroModules memory / NitroModules.createNativeArrayBuffer(...) reports external memory pressure": {
     "kind": "fails",
     "error": "Hermes instrumentation is unavailable!",
-    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has."
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has. node-api-jsi also ignores the reported memory."
   },
   "nitro-modules.NitroModules / version matches the nitro-core JS package": {
     "kind": "fails",
