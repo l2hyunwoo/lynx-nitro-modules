@@ -1,9 +1,13 @@
 // Native threads deliver results while the runtime ends in one of four ways. Each round gets a fresh env (worker).
 // Reproduce one round with LNM_DELIVERY=<ending>:<seed>.
+// `exit` ends the env without a detach, always between two tasks of the dispatcher. The ending `terminate` is not part
+// of the suite: worker.terminate() can stop JS inside a task, and then node-api-jsi crashes the process on purpose when
+// a Node-API call fails. LNM_DELIVERY=terminate:<seed> shows it. Lynx cannot end an env inside a task.
 const assert = require('node:assert/strict');
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 
-const ENDINGS = ['shutdown', 'detach', 'lifecycle', 'terminate'];
+const ENDINGS = ['shutdown', 'detach', 'lifecycle', 'exit'];
+const withoutDetach = (ending) => ending === 'exit' || ending === 'terminate';
 const ROUNDS = 8;
 const THREADS = 4;
 const PER_THREAD = 40;
@@ -22,9 +26,12 @@ async function runWorker() {
   ));
   delete globalThis.__deliveries;
   const pause = seed % 8;
-  if (pause) await sleep(pause);
-  if (ending === 'terminate') {
-    parentPort.postMessage('ready');
+  if (pause && ending !== 'exit') await sleep(pause);
+  // Neither this script nor a timer callback runs inside a task. Without a pause no task runs at all.
+  if (ending === 'exit' && !pause) process.exit(0);
+  if (ending === 'exit') setTimeout(() => process.exit(0), pause);
+  if (withoutDetach(ending)) {
+    if (ending === 'terminate') parentPort.postMessage('ready');
     for (;;) await sleep(1);
   }
   if (ending === 'shutdown') addon.shutdown();
@@ -46,7 +53,7 @@ async function playRound(addon, ending, seed) {
   const results = addon.deliveryResult();
   const after = addon.stats();
   assert.equal(after.jsiEntriesInCleanup, before.jsiEntriesInCleanup, 'JSI entered in the cleanup hook');
-  assert.equal(after.leaks - before.leaks, ending === 'terminate' ? 1 : 0, 'leaked runtimes');
+  assert.equal(after.leaks - before.leaks, withoutDetach(ending) ? 1 : 0, 'leaked runtimes');
   for (let id = 0; id < COUNT; id++) {
     const what = `id ${id}: ${results[id]}, called ${calls[id]}, notified ${notes[id]}, settled ${settled[id]}`;
     assert.ok(['resolved', 'closed', 'failed'].includes(results[id]), what);
@@ -57,7 +64,9 @@ async function playRound(addon, ending, seed) {
     if (results[id] === 'failed') assert.equal(ending, 'terminate', what);
     if (ending === 'shutdown') assert.ok(results[id] === 'resolved' && notes[id] === 1 && settled[id] === 1, what);
   }
-  return results.filter((result) => result === 'resolved').length;
+  const resolved = results.filter((result) => result === 'resolved').length;
+  if (ending === 'exit' && seed % 8 === 0) assert.equal(resolved, 0, 'a task ran before the first turn of the event loop');
+  return resolved;
 }
 
 async function main() {

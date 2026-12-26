@@ -59,7 +59,7 @@ napi_value deliveryStart(napi_env env, napi_callback_info info) {
     round->threads.emplace_back([=, lease = host.beginRequest(), results = std::move(results), rng = std::mt19937(seed + t)]() mutable {
       for (uint32_t i = 0; i < perThread; ++i) {
         const uint32_t id = t * perThread + i;
-        if (rng() % 2) std::this_thread::sleep_for(std::chrono::microseconds(rng() % 200));
+        if (rng() % 2) std::this_thread::sleep_for(std::chrono::microseconds(rng() % 1000));
         watch(deliver.callAsync(id), round->calls[id]);
         notify.callAndForget(id);
         if (id % 2) results[i].reject(std::make_exception_ptr(std::runtime_error("odd")));
