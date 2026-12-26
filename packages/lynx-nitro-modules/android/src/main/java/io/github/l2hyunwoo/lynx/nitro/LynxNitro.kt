@@ -1,20 +1,29 @@
 package io.github.l2hyunwoo.lynx.nitro
 
+import android.content.Context
 import com.facebook.soloader.nativeloader.NativeLoader
 import com.facebook.soloader.nativeloader.SystemDelegate
 import com.lynx.tasm.LynxBackgroundRuntime
+import com.lynx.tasm.LynxEnv
 import com.lynx.tasm.LynxView
 import com.lynx.tasm.LynxViewClient
 import com.margelo.nitro.JNIOnLoad
+import com.margelo.nitro.NitroModules
 
 /** Runs Nitro Modules in Lynx's background thread runtime. */
 object LynxNitro {
   private var isInitialized = false
 
-  /** Loads Nitro's native library. [install] does this too. Safe to call more than once. */
+  /**
+   * Loads Nitro's native library and gives modules the application context of [context]. [install] does this too. Safe
+   * to call more than once.
+   */
   @JvmStatic
   @Synchronized
-  fun initialize() {
+  fun initialize(context: Context) {
+    // In Application.attachBaseContext, the base context has no application context yet. A later call replaces it.
+    val application = context.applicationContext
+    if (application != null || !isInitialized) NitroModules.applicationContext = application ?: context
     if (isInitialized) return
     // fbjni's HybridData loads libfbjni through NativeLoader. An app that uses SoLoader has already set it up.
     NativeLoader.initIfUninitialized(SystemDelegate())
@@ -34,7 +43,7 @@ object LynxNitro {
    */
   @JvmStatic
   fun install(view: LynxView) {
-    initialize()
+    initialize(view.context)
     view.addRuntimeLifecycleListener(NitroRuntimeListener())
     // Loading another template replaces the JS environment, and Lynx does not carry the listeners over. This is called
     // for every load, after the replacement and before any script of the template runs.
@@ -56,7 +65,7 @@ object LynxNitro {
    */
   @JvmStatic
   fun install(runtime: LynxBackgroundRuntime) {
-    initialize()
+    initialize(LynxEnv.inst().appContext)
     runtime.addRuntimeLifecycleListener(NitroRuntimeListener())
   }
 }
