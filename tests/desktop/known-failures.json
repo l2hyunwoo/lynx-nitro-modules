@@ -1,0 +1,27 @@
+{
+  "memory.Memory / TestObjectCpp / NitroModules.updateMemorySize(obj) updates external memory pressure": {
+    "kind": "fails",
+    "error": "Hermes instrumentation is unavailable!",
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which V8 does not have."
+  },
+  "memory.NitroModules memory / NitroModules.createNativeArrayBuffer(...) reports external memory pressure": {
+    "kind": "fails",
+    "error": "Hermes instrumentation is unavailable!",
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which V8 does not have."
+  },
+  "nitro-modules.NitroModules / version matches the nitro-core JS package": {
+    "kind": "fails",
+    "error": "expected false to equal true",
+    "reason": "The bundle embeds nitro-core's package.json from the source tree, whose version is not the published nightly version."
+  },
+  "objects.HybridObject `this` binding / TestObjectCpp / a destructured method throws because `this` is unbound": {
+    "kind": "fails",
+    "error": "`this` does not have a NativeState!",
+    "reason": "V8 passes globalThis to a native function called without a receiver, so Nitro reports a missing NativeState instead of an unbound `this`. The call still throws."
+  },
+  "memory.Memory / TestObjectCpp / newTestObject() objects are reclaimed by JS GC": {
+    "kind": "flaky",
+    "error": "HybridObjects still alive",
+    "reason": "Counts live objects right after gc(), but Node runs Node-API finalizers later on the event loop."
+  }
+}

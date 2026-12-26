@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const { judgeCases } = require('./known-failures.cjs');
 
 const root = path.join(__dirname, '../../..');
 const runner = path.join(root, 'tests/upstream/test-runner/build');
@@ -60,7 +61,7 @@ function strictLink(addonPath, allowed) {
 }
 
 async function main() {
-  const { addon, check, checkAsync, finish } = require('./harness.cjs');
+  const { addon, check, checkAsync, failures, finish } = require('./harness.cjs');
   const { NitroModules } = require('nitro-core');
   const table = JSON.parse(fs.readFileSync(process.env.LNM_FIXTURE_TABLE, 'utf8')).table;
   const manifest = JSON.parse(fs.readFileSync(path.join(runner, 'runtime-tests.json'), 'utf8'));
@@ -117,6 +118,9 @@ async function main() {
   check('every manifest case has a result', () => assert.equal(statuses.length, ids.length));
   check('no stub-exception failures', () => assert.equal(observed.cases.stub_failures, 0));
   const failed = Object.fromEntries(Object.entries(results).filter(([, r]) => r.status === 'failed'));
+  const known = JSON.parse(fs.readFileSync(path.join(__dirname, '../known-failures.json'), 'utf8'));
+  failures.push(...judgeCases(results, known));
+  observed.flaky = Object.fromEntries(Object.keys(known).filter((id) => known[id].kind === 'flaky').map((id) => [id, results[id]?.status ?? 'missing']));
   finish({ suite: 'upstream-load', observed, failed });
   addon.detach('task');
 }
