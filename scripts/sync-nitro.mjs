@@ -60,6 +60,16 @@ function resolveNitroCommit(short) {
   return sh('git', ['--git-dir', dir, 'rev-parse', '--verify', `${short}^{commit}`]);
 }
 
+// Workspace packages pin the same nightly as the root, or bun installs a second copy of nitro-core.
+export function pinWorkspaceNitro(path, version) {
+  const manifest = readJson(path);
+  const groups = [manifest.dependencies, manifest.devDependencies].filter(Boolean);
+  const pinned = groups.flatMap((group) => ['nitro-core', 'nitrogen'].filter((name) => name in group).map((name) => [group, name]));
+  if (!pinned.length) return;
+  for (const [group, name] of pinned) group[name] = version;
+  writeJson(path, manifest);
+}
+
 function main() {
   if (git('status', '--porcelain', '--untracked-files=no')) {
     console.error('dirty: tracked or staged changes present; nothing changed');
@@ -117,6 +127,8 @@ function main() {
     }
     pkg.devDependencies = { ...pkg.devDependencies, 'nitro-core': latest, nitrogen: latest };
     writeJson(pkgPath, pkg);
+    const manifests = git('ls-files', '*/package.json', ':!tests/upstream').split('\n').filter(Boolean);
+    for (const path of manifests) pinWorkspaceNitro(join(root, path), latest);
     mkdirSync(dirname(pinPath), { recursive: true });
     writeJson(pinPath, { nitro: commit, hermes });
     sh(process.env.BUN ?? 'bun', ['install'], { stdio: ['ignore', 'inherit', 'inherit'] });
