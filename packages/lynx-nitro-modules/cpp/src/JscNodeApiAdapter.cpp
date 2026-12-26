@@ -15,6 +15,14 @@ struct Originals {
   decltype(&napi_get_value_string_utf8) getUtf8 = nullptr;
   decltype(&napi_get_value_bigint_uint64) getUint64 = nullptr;
   decltype(&napi_get_value_bigint_int64) getInt64 = nullptr;
+  decltype(&napi_define_properties) defineProperties = nullptr;
+  decltype(&napi_typeof) typeOf = nullptr;
+  decltype(&napi_get_boolean) getBoolean = nullptr;
+  decltype(&napi_create_object) createObject = nullptr;
+  decltype(&napi_set_named_property) setNamed = nullptr;
+  decltype(&napi_get_named_property) getNamed = nullptr;
+  decltype(&napi_get_global) getGlobal = nullptr;
+  decltype(&napi_call_function) callFunction = nullptr;
 };
 Originals originals;
 
@@ -131,6 +139,51 @@ napi_status getInt64(napi_env env, napi_value value, int64_t* result, bool* loss
   return napi_ok;
 }
 
+// PrimJS reports the errors of other targets.
+bool canHaveProperties(napi_env env, napi_value value) {
+  napi_valuetype type;
+  return value != nullptr && originals.typeOf(env, value, &type) == napi_ok && (type == napi_object || type == napi_function);
+}
+
+bool isSymbolWithValue(napi_env env, const napi_property_descriptor& property) {
+  napi_valuetype type;
+  return property.name != nullptr && property.value != nullptr && property.method == nullptr && property.getter == nullptr &&
+         property.setter == nullptr && originals.typeOf(env, property.name, &type) == napi_ok && type == napi_symbol;
+}
+
+// Object.defineProperty(object, symbol, { value, ...attributes }).
+napi_status defineSymbol(napi_env env, napi_value object, const napi_property_descriptor& property) {
+  napi_value descriptor, global, objectClass, define;
+  napi_status status = originals.createObject(env, &descriptor);
+  auto setFlag = [&](const char* name, napi_property_attributes attribute) {
+    napi_value flag;
+    if (status == napi_ok) status = originals.getBoolean(env, (property.attributes & attribute) != 0, &flag);
+    if (status == napi_ok) status = originals.setNamed(env, descriptor, name, flag);
+  };
+  setFlag("configurable", napi_configurable);
+  setFlag("enumerable", napi_enumerable);
+  setFlag("writable", napi_writable);
+  if (status == napi_ok) status = originals.setNamed(env, descriptor, "value", property.value);
+  if (status == napi_ok) status = originals.getGlobal(env, &global);
+  if (status == napi_ok) status = originals.getNamed(env, global, "Object", &objectClass);
+  if (status == napi_ok) status = originals.getNamed(env, objectClass, "defineProperty", &define);
+  if (status != napi_ok) return status;
+  napi_value args[] = {object, property.name, descriptor};
+  return originals.callFunction(env, objectClass, define, 3, args, nullptr);
+}
+
+napi_status defineProperties(napi_env env, napi_value object, size_t count, const napi_property_descriptor* properties) {
+  if (count == 0 || properties == nullptr || !canHaveProperties(env, object)) {
+    return originals.defineProperties(env, object, count, properties);
+  }
+  for (size_t i = 0; i < count; i++) {
+    napi_status status = isSymbolWithValue(env, properties[i]) ? defineSymbol(env, object, properties[i])
+                                                               : originals.defineProperties(env, object, 1, &properties[i]);
+    if (status != napi_ok) return status;
+  }
+  return napi_ok;
+}
+
 } // namespace
 
 JscNodeApiAdapter::JscNodeApiAdapter(Microsoft::NodeApiJsi::IFuncResolver& base) : base_(base) {
@@ -139,12 +192,21 @@ JscNodeApiAdapter::JscNodeApiAdapter(Microsoft::NodeApiJsi::IFuncResolver& base)
   originals.getUtf8 = reinterpret_cast<decltype(originals.getUtf8)>(base.getFuncPtr("napi_get_value_string_utf8"));
   originals.getUint64 = reinterpret_cast<decltype(originals.getUint64)>(base.getFuncPtr("napi_get_value_bigint_uint64"));
   originals.getInt64 = reinterpret_cast<decltype(originals.getInt64)>(base.getFuncPtr("napi_get_value_bigint_int64"));
+  originals.defineProperties = reinterpret_cast<decltype(originals.defineProperties)>(base.getFuncPtr("napi_define_properties"));
+  originals.typeOf = reinterpret_cast<decltype(originals.typeOf)>(base.getFuncPtr("napi_typeof"));
+  originals.getBoolean = reinterpret_cast<decltype(originals.getBoolean)>(base.getFuncPtr("napi_get_boolean"));
+  originals.createObject = reinterpret_cast<decltype(originals.createObject)>(base.getFuncPtr("napi_create_object"));
+  originals.setNamed = reinterpret_cast<decltype(originals.setNamed)>(base.getFuncPtr("napi_set_named_property"));
+  originals.getNamed = reinterpret_cast<decltype(originals.getNamed)>(base.getFuncPtr("napi_get_named_property"));
+  originals.getGlobal = reinterpret_cast<decltype(originals.getGlobal)>(base.getFuncPtr("napi_get_global"));
+  originals.callFunction = reinterpret_cast<decltype(originals.callFunction)>(base.getFuncPtr("napi_call_function"));
 }
 
 FuncPtr JscNodeApiAdapter::getFuncPtr(const char* name) {
   if (std::strcmp(name, "napi_create_string_utf8") == 0) return reinterpret_cast<FuncPtr>(&createStringUtf8);
   if (std::strcmp(name, "napi_get_value_bigint_uint64") == 0) return reinterpret_cast<FuncPtr>(&getUint64);
   if (std::strcmp(name, "napi_get_value_bigint_int64") == 0) return reinterpret_cast<FuncPtr>(&getInt64);
+  if (std::strcmp(name, "napi_define_properties") == 0) return reinterpret_cast<FuncPtr>(&defineProperties);
   return base_.getFuncPtr(name);
 }
 
