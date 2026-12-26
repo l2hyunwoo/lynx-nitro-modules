@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { judgeCases } from '../suites/known-failures.cjs';
 import { buildDesktop } from './build.mjs';
 import { supervise } from './supervisor.mjs';
 
@@ -40,5 +41,28 @@ for (const [name, c] of Object.entries(cases)) {
   results[name] = { exit_cause: envelope.exit_cause, build: envelope.build, build_probe: envelope.build_probe, passed };
 }
 assert.equal(results['build-mismatch'].build_probe, 'debug');
+
+// Known upstream failures: anything the list does not describe is a problem.
+const entry = (kind) => ({ a: { kind, error: 'boom', reason: 'why' } });
+const failedWith = (error) => ({ a: { status: 'failed', error } });
+const passedCase = { a: { status: 'passed' } };
+const judgements = [
+  ['unlisted failure', failedWith('boom'), {}, /^unexpected failure: a: boom$/],
+  ['listed failure', failedWith('Error: boom'), entry('fails'), null],
+  ['listed failure with another error', failedWith('crash'), entry('fails'), /different error: a: crash/],
+  ['listed failure that passes', passedCase, entry('fails'), /passes now/],
+  ['flaky case that passes', passedCase, entry('flaky'), null],
+  ['flaky case that fails', failedWith('boom'), entry('flaky'), null],
+  ['flaky case with another error', failedWith('crash'), entry('flaky'), /different error/],
+  ['listed case that was skipped', { a: { status: 'skipped' } }, entry('flaky'), /did not run/],
+  ['listed case that does not exist', {}, entry('fails'), /did not run/],
+  ['entry without a reason', failedWith('boom'), { a: { kind: 'fails', error: 'boom' } }, /invalid known failure/],
+];
+for (const [name, cases, known, expected] of judgements) {
+  const problems = judgeCases(cases, known);
+  assert.equal(problems.length, expected ? 1 : 0, `${name}: ${problems}`);
+  if (expected) assert.match(problems[0], expected, name);
+}
 console.log(JSON.stringify(results, null, 2));
+console.log(`known-failure judgements passed: ${judgements.length}`);
 console.log(`supervisor cases passed: ${Object.keys(results).length} (${base})`);
