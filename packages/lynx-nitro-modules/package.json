@@ -27,8 +27,11 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "*.podspec",
     "cpp",
+    "ios",
     "lib",
+    "lynx.lib.json",
     "src"
   ],
   "scripts": {
@@ -37,7 +40,7 @@
     "test": "node --test \"test/*.test.mjs\"",
     "test:host": "node test/host/run.mjs",
     "test:rspeedy": "node test/rspeedy/run.mjs",
-    "prepack": "bun run build"
+    "prepack": "bun run build && node ios/stage-sources.mjs"
   },
   "dependencies": {
     "nitro-core": "1.0.0-nightly.145.g8bde43445887"

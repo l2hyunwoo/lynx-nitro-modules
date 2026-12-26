@@ -11,7 +11,7 @@ Copy this folder to start a Nitro module. It has two HybridObjects:
 
 1. In `package.json`, change `name`.
 2. In `nitro.json`, change `cxxNamespace`, `apple.moduleName`, `android.namespace` and `android.cxxLibName`.
-3. Use the new names in `cpp/`, `apple/` and `android/`. The Kotlin folder must match `com.margelo.nitro.<android.namespace>`.
+3. Use the new names in `cpp/`, `apple/`, `android/` and `NitroExample.podspec`. Name the podspec after `apple.moduleName`, and put its file name in `lynx.lib.json`. The Kotlin folder must match `com.margelo.nitro.<android.namespace>`.
 
 ## Change a spec
 
@@ -27,4 +27,4 @@ Keep `"environment": "bare"` in `nitro.json`. The generated code then imports `n
 
 ## Native build
 
-The Android files expect `lynx-nitro-modules` as the Gradle project `:lynx-nitro-modules`. The template has no podspec yet.
+The Android files expect `lynx-nitro-modules` as the Gradle project `:lynx-nitro-modules`. On iOS, Lynx's CocoaPods plugin finds `lynx.lib.json` and adds the podspec to the app.

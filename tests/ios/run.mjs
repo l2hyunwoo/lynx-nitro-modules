@@ -1,5 +1,5 @@
 // Prepares and runs the iOS tests on a simulator.
-// Usage: node tests/ios/run.mjs [--suite probe|static|dynamic]... [--no-adapter] [--device "iPhone 17 Pro"]
+// Usage: node tests/ios/run.mjs [--suite probe|static|dynamic|example]... [--no-adapter] [--device "iPhone 17 Pro"]
 // --no-adapter is the probe's negative control; it runs only the probe.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const { values } = parseArgs({
     suite: { type: 'string', multiple: true },
   },
 });
-const SUITES = ['probe', 'static', 'dynamic'];
+const SUITES = ['probe', 'static', 'dynamic', 'example'];
 const suites = values['no-adapter'] ? ['probe'] : (values.suite ?? SUITES);
 for (const suite of suites) if (!SUITES.includes(suite)) throw new Error(`unknown suite ${suite}; use ${SUITES.join(', ')}`);
 
@@ -88,6 +88,8 @@ function integration(linkage) {
   const dir = join(root, 'build/ios', linkage);
   mkdirSync(dir, { recursive: true });
   run(root, 'node', ['packages/lynx-nitro-modules/ios/stage-sources.mjs']);
+  // Autolinking also finds templates/module, through the node_modules of this repository.
+  run(root, 'bun', ['run', '--silent', 'specs:template']);
   bundleScripts();
   run(source, 'xcodegen', ['generate', '--quiet', '--spec', 'project.yml', '--project', dir]);
   installTestModules(join(dir, 'node_modules'));
@@ -97,7 +99,19 @@ function integration(linkage) {
   return test(dir, 'Integration', linkage, ['-derivedDataPath', join(dir, 'derived')]);
 }
 
-const failed = suites.filter((suite) => !(suite === 'probe' ? probe() : integration(suite)));
+// The example app with the module of templates/module, installed as its README says.
+function example() {
+  const dir = join(root, 'apps/example/ios');
+  run(root, 'node', ['packages/lynx-nitro-modules/ios/stage-sources.mjs']);
+  run(root, 'bun', ['run', '--silent', 'build:example']);
+  run(dir, 'xcodegen', ['generate', '--quiet']);
+  lynxLibraryPlugin();
+  const gemPath = execFileSync('gem', ['env', 'gempath'], { encoding: 'utf8' }).trim();
+  run(dir, 'pod', ['install', '--silent'], { GEM_PATH: `${gemPath}:${join(root, 'build/ios/gems')}` });
+  return test(dir, 'Example', 'example', ['-derivedDataPath', join(root, 'build/ios/example')]);
+}
+
+const failed = suites.filter((suite) => !({ probe, example }[suite]?.() ?? integration(suite)));
 if (failed.length > 0) {
   console.error(`failed: ${failed.join(', ')}`);
   process.exitCode = 1;

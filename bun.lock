@@ -61,6 +61,9 @@
         "nitrogen": "1.0.0-nightly.145.g8bde43445887",
         "typescript": "6.0.3",
       },
+      "peerDependencies": {
+        "lynx-nitro-modules": "*",
+      },
     },
   },
   "packages": {

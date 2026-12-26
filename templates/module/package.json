@@ -13,6 +13,7 @@
     "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
   },
   "files": [
+    "*.podspec",
     "src",
     "cpp",
     "apple",
@@ -20,14 +21,19 @@
     "android/build.gradle",
     "android/CMakeLists.txt",
     "nitrogen/generated",
+    "lynx.lib.json",
     "nitro.json"
   ],
   "scripts": {
+    "prepack": "nitrogen",
     "specs": "nitrogen",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "nitro-core": "1.0.0-nightly.145.g8bde43445887"
+  },
+  "peerDependencies": {
+    "lynx-nitro-modules": "*"
   },
   "devDependencies": {
     "nitrogen": "1.0.0-nightly.145.g8bde43445887",

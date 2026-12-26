@@ -119,7 +119,7 @@ function main() {
     if (pin.hermes !== hermes || !existsSync(join(root, 'third_party/jsi/jsi/jsi.h'))) {
       const hermesDir = join(cache, 'hermes');
       fetchCommit(hermesDir, 'https://github.com/facebook/hermes.git', hermes, ['API/jsi/jsi']);
-      rmSync(join(root, 'third_party/jsi'), { recursive: true, force: true });
+      rmSync(join(root, 'third_party/jsi/jsi'), { recursive: true, force: true });
       mkdirSync(join(root, 'third_party/jsi/jsi'), { recursive: true });
       for (const file of readdirSync(join(hermesDir, 'API/jsi/jsi')).filter((f) => /\.(h|cpp)$/.test(f))) {
         cpSync(join(hermesDir, 'API/jsi/jsi', file), join(root, 'third_party/jsi/jsi', file));
