@@ -52,6 +52,20 @@ final class TestRuntime {
 
   private(set) var lynx: LynxBackgroundRuntime?
   private let inbox = TestReporter.Inbox()
+  private let errors = Errors()
+
+  /// Messages of the errors that Lynx reported for this runtime.
+  var errorMessages: [String] { errors.messages }
+
+  private final class Errors: NSObject, LynxBackgroundRuntimeLifecycle {
+    private let lock = NSLock()
+    private var values: [String] = []
+    var messages: [String] { lock.withLock { values } }
+
+    func runtime(_ runtime: LynxBackgroundRuntime, didReceiveError error: Error) {
+      lock.withLock { values.append("\(error)") }
+    }
+  }
 
   private final class Provider: NSObject, LynxTemplateProvider {
     func loadTemplate(withUrl url: String!, onComplete callback: LynxTemplateLoadBlock!) {
@@ -59,9 +73,18 @@ final class TestRuntime {
     }
   }
 
+  /// The counters include the release of an environment whose installation failed, but not its installation.
+  static var failedInstalls = 0
+
+  /// Runtimes of earlier tests may still end on Lynx's JS thread.
+  static func waitForReleases(_ test: XCTestCase) {
+    test.waitUntil("the environments of earlier tests are released") { HostCounters.releases == HostCounters.installs + failedInstalls }
+  }
+
   private static let prepareLynx: Void = {
-    LynxNitro.setup()
-    LynxEnv.sharedInstance().prepareConfig(LynxConfig(provider: Provider()))
+    let config = LynxConfig(provider: Provider())
+    LynxGeneratedLibraryRegistry().setup(config) // calls LynxNitro.setup()
+    LynxEnv.sharedInstance().prepareConfig(config)
   }()
 
   init(_ engine: Engine, group: LynxGroup? = nil, install: Bool = true) {
@@ -71,6 +94,7 @@ final class TestRuntime {
     options.group = group
     options.register(TestReporter.self, param: inbox)
     let runtime = LynxBackgroundRuntime(options: options)
+    runtime.addLifecycleClient(errors)
     if install { LynxNitro.install(on: runtime) }
     lynx = runtime
   }

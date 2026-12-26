@@ -1,0 +1,9 @@
+{
+  "platforms": {
+    "ios": {
+      "sourceDir": "ios/src",
+      "podspecPath": "NitroModules.podspec",
+      "nodeApiAddons": [{ "name": "LynxNitro", "podName": "LynxNitro", "podspecPath": "LynxNitro.podspec" }]
+    }
+  }
+}

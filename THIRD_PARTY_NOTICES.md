@@ -32,7 +32,7 @@ SOFTWARE.
 
 ## Nitro
 
-`tests/upstream/` and the context lines in `patches/nitro-core/`, from [margelo/nitro](https://github.com/margelo/nitro).
+`tests/upstream/`, the Swift files in `tests/ios/fixtures/` and the context lines in `patches/nitro-core/`, from [margelo/nitro](https://github.com/margelo/nitro).
 
 ```text
 MIT License

@@ -1,0 +1,1 @@
+{ "platforms": { "ios": { "sourceDir": "apple", "podspecPath": "NitroTestExternal.podspec" } } }
