@@ -25,7 +25,9 @@ class HybridCounter : public virtual HybridObject {
   explicit HybridCounter(double value) : value_(value) {}
   static std::shared_ptr<HybridCounter> create(double value) { return std::make_shared<HybridCounter>(value); }
   static double twice(double value) { return value * 2; }
+  static double read(const std::shared_ptr<HybridCounter>& counter) { return counter->value_; }
   double value() { return value_; }
+  void setValue(double value) { value_ = value; }
 
   struct Class {
     using Base = HybridObject::Class;
@@ -34,7 +36,9 @@ class HybridCounter : public virtual HybridObject {
       static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
         clazz.registerHybridConstructor(&HybridCounter::create);
         clazz.registerStaticHybridMethod("twice", &HybridCounter::twice);
+        clazz.registerStaticHybridMethod("read", &HybridCounter::read);
         clazz.registerHybridMethod("value", &HybridCounter::value);
+        clazz.registerHybridProperty("count", &HybridCounter::value, &HybridCounter::setValue);
       });
       return hybridClass;
     }
@@ -43,6 +47,31 @@ class HybridCounter : public virtual HybridObject {
 
  private:
   double value_;
+};
+
+// Nitro checks the type of a final class differently.
+class HybridLabel final : public virtual HybridObject {
+ public:
+  static std::shared_ptr<HybridLabel> create() { return std::make_shared<HybridLabel>(); }
+  std::string text() { return text_; }
+  void setText(const std::string& text) { text_ = text; }
+
+  struct Class {
+    using Base = HybridObject::Class;
+    static constexpr const char* name = "Label";
+    static const std::shared_ptr<const HybridClass>& get() {
+      static const auto hybridClass = HybridClass::create<Class>([](HybridClass& clazz) {
+        clazz.registerHybridConstructor(&HybridLabel::create);
+        clazz.registerHybridMethod("read", &HybridLabel::text);
+        clazz.registerHybridProperty("text", &HybridLabel::text, &HybridLabel::setText);
+      });
+      return hybridClass;
+    }
+  };
+  const std::shared_ptr<const HybridClass>& getHybridClass() override { return Class::get(); }
+
+ private:
+  std::string text_ = "label";
 };
 
 struct State final : jsi::NativeState {
@@ -99,12 +128,69 @@ void classes(jsi::Runtime& rt) {
       'super()': new Derived().value() === 8,
       'without new': Counter(5).value() === 5,
       'wrong arguments': /Counter/.test(message(function () { new Counter(); })),
+      'object as an argument': Counter.read(counter) === 3,
+      'argument without native state': /Cannot convert/.test(message(function () { Counter.read({}); })),
+      'disposed argument': message(function () { var c = new Counter(1); c.dispose(); Counter.read(c); }) !== 'no error',
       'method without native state': message(function () { Counter.prototype.value.call({}); }) !== 'no error',
       'method after dispose()': message(function () { var c = new Counter(1); c.dispose(); c.value(); }) !== 'no error',
       'no constructor': /has no public constructor/.test(message(function () { new Base(); })),
     };
     return Object.keys(results).filter(function (name) { return !results[name]; }).join(', ');
   )", std::move(holder));
+  auto names = failed.getString(rt).utf8(rt);
+  if (!names.empty()) throw std::runtime_error("failed: " + names);
+}
+
+// Nitro must reject a wrong `this` in release builds too, where it would otherwise use a null pointer.
+void membersCheckThis(jsi::Runtime& rt) {
+  int destroyed = 0;
+  jsi::Object other(rt);
+  other.setNativeState(rt, std::make_shared<State>(1, destroyed));
+  jsi::Object holder(rt);
+  holder.setProperty(rt, "Counter", HybridCounter::Class::get()->getOrCreateJSClass(rt).constructor);
+  holder.setProperty(rt, "Label", HybridLabel::Class::get()->getOrCreateJSClass(rt).constructor);
+  holder.setProperty(rt, "other", other);
+  auto failed = run(rt, R"(
+    var counter = new arg.Counter(3), label = new arg.Label(), disposed = new arg.Counter(1);
+    disposed.dispose();
+    function accessor(object, name) { return Object.getOwnPropertyDescriptor(Object.getPrototypeOf(object), name); }
+    var members = {
+      'Counter method': [counter.value, counter, label],
+      'Counter getter': [accessor(counter, 'count').get, counter, label],
+      'Counter setter': [accessor(counter, 'count').set, counter, label, 4],
+      'Label method': [label.read, label, counter],
+      'Label getter': [accessor(label, 'text').get, label, counter],
+      'Label setter': [accessor(label, 'text').set, label, counter, 'new'],
+      'inherited method': [counter.toString, counter, arg.other],
+    };
+    var failed = [];
+    Object.keys(members).forEach(function (name) {
+      var member = members[name][0], own = members[name][1], wrong = members[name][2], args = members[name].slice(3);
+      var receivers = {
+        'undefined': undefined, 'null': null, 'a number': 5, 'a string': 'text', 'a plain object': {},
+        'the prototype': Object.getPrototypeOf(own), 'an inheriting object': Object.create(own), 'a disposed object': disposed,
+        'another class': wrong, 'another native state': arg.other,
+      };
+      Object.keys(receivers).forEach(function (receiver) {
+        try {
+          member.apply(receivers[receiver], args);
+          failed.push(name + ' on ' + receiver + ': no error');
+        } catch (error) {
+          if (!(error instanceof TypeError)) failed.push(name + ' on ' + receiver + ': ' + error);
+        }
+      });
+      try {
+        args.length ? member(args[0]) : member();
+        failed.push(name + ' without an object: no error');
+      } catch (error) {
+        if (!(error instanceof TypeError)) failed.push(name + ' without an object: ' + error);
+      }
+      member.apply(own, args);
+    });
+    if (counter.count !== 4 || label.text !== 'new') failed.push('the right object');
+    return failed.join('; ');
+  )", std::move(holder));
+  other.setNativeState(rt, nullptr); // It refers to `destroyed`.
   auto names = failed.getString(rt).utf8(rt);
   if (!names.empty()) throw std::runtime_error("failed: " + names);
 }
@@ -220,6 +306,7 @@ void weakObjectsOfOnePrototype(jsi::Runtime& rt) {
 const std::map<std::string, void (*)(jsi::Runtime&)> kChecks = {
     {"scripts", scripts},
     {"classes", classes},
+    {"membersCheckThis", membersCheckThis},
     {"objectsKeptByAFailingFunction", objectsKeptByAFailingFunction},
     {"nativeStateIsPerObject", nativeStateIsPerObject},
     {"hostObjectsDoNotSeeNativeState", hostObjectsDoNotSeeNativeState},

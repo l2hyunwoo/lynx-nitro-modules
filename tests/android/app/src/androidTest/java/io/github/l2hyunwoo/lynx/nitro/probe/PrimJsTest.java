@@ -89,6 +89,11 @@ public class PrimJsTest {
   }
 
   @Test
+  public void membersCheckThis() throws Exception {
+    check("membersCheckThis");
+  }
+
+  @Test
   public void objectsKeptByAFailingFunction() throws Exception {
     check("objectsKeptByAFailingFunction");
   }
