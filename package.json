@@ -4,15 +4,20 @@
   "license": "MIT",
   "type": "module",
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "apps/example",
+    "templates/module"
   ],
   "scripts": {
     "sync:nitro": "node scripts/sync-nitro.mjs",
     "build:js": "bun run --filter lynx-nitro-modules build",
-    "typecheck": "bun run build:js && bun run --filter '*' typecheck",
+    "specs:template": "bun run --filter lynx-nitro-example-module specs",
+    "build:example": "bun run build:js && bun run specs:template && bun run --filter lynx-nitro-modules-example build",
+    "typecheck": "bun run build:js && bun run specs:template && bun run --filter '*' typecheck",
     "test:js": "bun run build:js && bun run --filter lynx-nitro-modules test",
     "test:js:host": "bun run build:js && bun run --filter lynx-nitro-modules test:host",
     "test:rspeedy": "bun run build:js && bun run --filter lynx-nitro-modules test:rspeedy",
+    "test:example": "bun run build:js && bun run specs:template && bun run --filter lynx-nitro-modules-example test",
     "build:desktop": "node tests/desktop/scripts/build.mjs",
     "test:desktop": "node tests/desktop/scripts/run.mjs",
     "test:desktop:asan": "node tests/desktop/scripts/run.mjs --build=asan",

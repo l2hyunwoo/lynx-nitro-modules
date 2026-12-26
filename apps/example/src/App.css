@@ -1,0 +1,40 @@
+.page {
+  padding: 64px 16px;
+}
+
+.heading {
+  font-size: 24px;
+  font-weight: bold;
+}
+
+.hint {
+  margin: 8px 0 16px;
+  color: #666666;
+}
+
+.row {
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 8px;
+  background-color: #f2f2f2;
+}
+
+.title {
+  font-weight: bold;
+}
+
+.result {
+  margin-top: 4px;
+}
+
+.running {
+  color: #666666;
+}
+
+.done {
+  color: #0a7a33;
+}
+
+.failed {
+  color: #c22222;
+}
