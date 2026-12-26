@@ -28,6 +28,9 @@ class DesktopResolver final : public Microsoft::NodeApiJsi::IFuncResolver {
 };
 DesktopResolver& resolver();
 
+// The next addon load on this thread attaches its env with this resolver instead of resolver().
+void attachNextEnvWith(Microsoft::NodeApiJsi::IFuncResolver* next);
+
 const char* buildProbe();
 
 struct Export {

@@ -1,0 +1,163 @@
+--- a/src/ApiLoaders/JSRuntimeApi.cpp	2026-12-26 10:41:12
++++ b/src/ApiLoaders/JSRuntimeApi.cpp	2026-12-26 10:41:12
+@@ -3,6 +3,8 @@
+ 
+ #include "JSRuntimeApi.h"
+ 
++#include <unordered_map>
++
+ EXTERN_C_START
+ 
+ // Default JSR function implementations if they are not found in the engine DLL.
+@@ -57,6 +59,30 @@
+ } // namespace
+ 
+ thread_local JSRuntimeApi *JSRuntimeApi::current_{};
++
++namespace {
++
++// An env is used on one thread only, so its table needs no lock.
++std::unordered_map<napi_env, JSRuntimeApi *> &envTables() {
++  static thread_local std::unordered_map<napi_env, JSRuntimeApi *> tables;
++  return tables;
++}
++
++} // namespace
++
++JSRuntimeApi *JSRuntimeApi::forEnv(napi_env env) {
++  auto &tables = envTables();
++  auto found = tables.find(env);
++  return found == tables.end() ? current_ : found->second;
++}
++
++void JSRuntimeApi::setForEnv(napi_env env, JSRuntimeApi *api) {
++  if (api) {
++    envTables()[env] = api;
++  } else {
++    envTables().erase(env);
++  }
++}
+ 
+ JSRuntimeApi::JSRuntimeApi(IFuncResolver *funcResolver)
+     : NodeApi(funcResolver)
+--- a/src/ApiLoaders/JSRuntimeApi.h	2026-12-26 10:41:12
++++ b/src/ApiLoaders/JSRuntimeApi.h	2026-12-26 10:41:12
+@@ -7,6 +7,9 @@
+ #include <js_runtime_api.h>
+ #include "NodeApi.h"
+ 
++// The host registers one function table per env with setForEnv().
++#define NODE_API_JSI_ENV_TABLES 1
++
+ namespace Microsoft::NodeApiJsi {
+ 
+ class JSRuntimeApi : public NodeApi {
+@@ -21,6 +24,11 @@
+     NodeApi::setCurrent(current);
+     current_ = current;
+   }
++
++  // JS callbacks receive only an env, and several envs can share a thread, so current() may belong to another env.
++  // The table must stay valid until setForEnv(env, nullptr), because callbacks can outlive the runtime.
++  static JSRuntimeApi *forEnv(napi_env env);
++  static void setForEnv(napi_env env, JSRuntimeApi *api);
+ 
+   class Scope : public NodeApi::Scope {
+    public:
+--- a/src/NodeApiJsiRuntime.cpp	2026-12-26 10:41:12
++++ b/src/NodeApiJsiRuntime.cpp	2026-12-26 10:41:12
+@@ -374,6 +374,7 @@
+ 
+    private:
+     NodeApiJsiRuntime &runtime_;
++    JSRuntimeApi::Scope apiScope_;
+     NodeApiEnvScope envScope_;
+     ScopeState *scopeState_{};
+   };
+@@ -878,6 +879,7 @@
+         : env_(env), script_(script), sourceURL_(std::move(sourceURL)) {}
+ 
+     ~NodeApiPreparedJavaScript() override {
++      JSRuntimeApi::Scope apiScope{JSRuntimeApi::forEnv(env_)};
+       JSRuntimeApi::current()->jsr_delete_prepared_script(env_, script_);
+     }
+ 
+@@ -1284,6 +1286,7 @@
+ 
+ #if JSI_VERSION >= 4
+ bool NodeApiJsiRuntime::drainMicrotasks(int maxMicrotasksHint) {
++  JSRuntimeApi::Scope apiScope{jsrApi_};
+   bool result{};
+   CHECK_NAPI(jsrApi_->jsr_drain_microtasks(env_, maxMicrotasksHint, &result));
+   return result;
+@@ -1295,12 +1298,14 @@
+ }
+ 
+ std::string NodeApiJsiRuntime::description() {
++  JSRuntimeApi::Scope apiScope{jsrApi_};
+   const char *desc{};
+   CHECK_NAPI(jsrApi_->jsr_get_description(env_, &desc));
+   return desc;
+ }
+ 
+ bool NodeApiJsiRuntime::isInspectable() {
++  JSRuntimeApi::Scope apiScope{jsrApi_};
+   bool result{};
+   CHECK_NAPI(jsrApi_->jsr_is_inspectable(env_, &result));
+   return result;
+@@ -2042,6 +2047,7 @@
+ }
+ 
+ jsi::Runtime::ScopeState *NodeApiJsiRuntime::pushScope() {
++  JSRuntimeApi::Scope apiScope{jsrApi_};
+   napi_handle_scope result{};
+   CHECK_NAPI(jsrApi_->napi_open_handle_scope(env_, &result));
+   pushPointerValueScope();
+@@ -2049,6 +2055,7 @@
+ }
+ 
+ void NodeApiJsiRuntime::popScope(jsi::Runtime::ScopeState *state) {
++  JSRuntimeApi::Scope apiScope{jsrApi_};
+   popPointerValueScope();
+   CHECK_NAPI(jsrApi_->napi_close_handle_scope(
+       env_, reinterpret_cast<napi_handle_scope>(state)));
+@@ -2106,6 +2113,7 @@
+ NodeApiJsiRuntime::NodeApiScope::NodeApiScope(
+     NodeApiJsiRuntime &runtime) noexcept
+     : runtime_(runtime),
++      apiScope_(runtime_.jsrApi_),
+       envScope_(runtime_.getEnv()),
+       scopeState_(runtime_.pushScope()) {
+   runtime_.pushPointerValueScope();
+@@ -3005,6 +3013,7 @@
+ /*static*/ napi_value __cdecl NodeApiJsiRuntime::jsiHostFunctionCallback(
+     napi_env env,
+     napi_callback_info info) noexcept {
++  JSRuntimeApi::Scope envApiScope{JSRuntimeApi::forEnv(env)};
+   HostFunctionWrapper *hostFuncWrapper{};
+   size_t argc{};
+   CHECK_NAPI_ELSE_CRASH(
+@@ -3021,6 +3030,7 @@
+     return nullptr;
+   }
+   NodeApiJsiRuntime &runtime = hostFuncWrapper->runtime();
++  JSRuntimeApi::Scope apiScope{runtime.jsrApi_};
+   NodeApiPointerValueScope scope{runtime};
+ 
+   return runtime.handleCallbackExceptions(
+@@ -3148,6 +3158,7 @@
+     napi_value handler,
+     napi_value propertyName) {
+   napi_callback proxyTrap = [](napi_env env, napi_callback_info info) noexcept -> napi_value {
++    JSRuntimeApi::Scope envApiScope{JSRuntimeApi::forEnv(env)};
+     std::shared_ptr<NodeApiJsiRuntime*> *lifetime{};
+     napi_value args[argCount]{};
+     size_t actualArgCount{argCount};
+@@ -3166,6 +3177,7 @@
+     NodeApiJsiRuntime *runtime = **lifetime;
+     CHECK_ELSE_CRASH(
+         actualArgCount == argCount, "proxy trap requires argCount arguments.");
++    JSRuntimeApi::Scope apiScope{runtime->jsrApi_};
+     NodeApiPointerValueScope scope{*runtime};
+     return runtime->handleCallbackExceptions([&runtime, &args]() {
+       return (runtime->*trapMethod)(span<napi_value>(args, argCount));

@@ -1,5 +1,5 @@
-// node-api-jsi picks the Node-API table from thread-local JSRuntimeApi::current(), not from the table
-// it was called through. Two tables A and B over the same env tag their calls so a wrong selection is visible.
+// node-api-jsi resolves functions through thread-local JSRuntimeApi::current(). Two tables A and B over the same
+// env tag their calls, so a call through the wrong table is visible.
 #include "addon.hpp"
 
 #include <NodeApiJsiRuntime.h>
