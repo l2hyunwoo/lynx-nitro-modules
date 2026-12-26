@@ -96,6 +96,7 @@ void HostDispatcher::runSync(std::function<void()>&& function) {
     std::lock_guard lock(mutex_);
     if (closed_) throw std::runtime_error("DispatcherClosed");
     queue_.push_back({std::move(function), nullptr, waiter});
+    function = nullptr; // see enqueue
   }
   wake();
   future.get();
