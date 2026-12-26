@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { inspect } from 'node:util'
 
 const { HybridObject, NitroModules, NitroModulesProxy } = await import('lynx-nitro-modules')
@@ -10,6 +12,11 @@ test('nitro-core itself cannot be imported without native', async () => {
 
 test('importing leaves the global alone', () => {
   assert.equal('NitroModulesProxy' in globalThis, false)
+})
+
+test('the module does not define the global when a bundler puts it in a global script', () => {
+  const source = readFileSync(fileURLToPath(import.meta.resolve('lynx-nitro-modules')), 'utf8')
+  assert.doesNotMatch(source, /^(?:export )?(?:const|let|var|class|function) NitroModulesProxy\b/m)
 })
 
 test('looking up a class works, so generated modules can be evaluated', () => {

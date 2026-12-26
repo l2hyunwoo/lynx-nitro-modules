@@ -19,8 +19,11 @@ export const NitroModules: Core.NitroModulesProxy = native ?? createMissingNitro
 export const HybridObject: typeof Core.HybridObject = NitroModules.getHybridClass('HybridObject')
 export type HybridObject = Core.HybridObject
 
-export const NitroModulesProxy: typeof Core.NitroModulesProxy = NitroModules.getHybridClass('NitroModulesProxy')
-export type NitroModulesProxy = Core.NitroModulesProxy
+// Lynx runs the main-thread bundle as a global script, where a top-level `NitroModulesProxy` would become the
+// global that says Nitro is installed.
+const NativeNitroModulesProxy: typeof Core.NitroModulesProxy = NitroModules.getHybridClass('NitroModulesProxy')
+type NativeNitroModulesProxy = Core.NitroModulesProxy
+export { NativeNitroModulesProxy as NitroModulesProxy }
 
 function annotation(name: string): never {
   throw new Error(
