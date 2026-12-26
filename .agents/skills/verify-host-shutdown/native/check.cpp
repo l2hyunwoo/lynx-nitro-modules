@@ -33,7 +33,7 @@ struct Round {
   std::atomic<int> submitted{0}, ran{0}, cancelled{0}, live{0};
   std::atomic<bool> endStarted{false};
   std::mutex earlyMutex;
-  std::vector<std::weak_ptr<Capture>> early; // submitted before the end began
+  std::vector<std::shared_ptr<std::atomic<bool>>> early; // submitted before the end began
 };
 
 static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patience) {
@@ -91,17 +91,17 @@ static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patienc
     }
     // The closure must be the only owner; a local copy would die on this thread.
     auto capture = std::make_shared<Capture>(e, r.live);
-    std::weak_ptr<Capture> watch = capture;
+    auto destroyed = capture->destroyed;
     dispatcher->runAsyncCancellable(closureOf(std::move(capture), run, gSmall),
                                     [listener, settled, reenter = local() % 2 == 0] { listener(settled, reenter); });
     std::lock_guard lock(r.earlyMutex);
-    if (!r.endStarted) r.early.push_back(watch);
+    if (!r.endStarted) r.early.push_back(destroyed);
   };
 
   e.onRuntimeDestroy = [&] {
     {
       std::lock_guard lock(r.earlyMutex);
-      for (auto& capture : r.early) if (!capture.expired()) fail("a closure queued before the end outlived the runtime");
+      for (auto& destroyed : r.early) if (!*destroyed) fail("a closure queued before the end outlived the runtime");
     }
     if (submitDuringRelease) std::thread([&, seed = rng()] { std::mt19937 local(seed); submit(local); }).join();
   };

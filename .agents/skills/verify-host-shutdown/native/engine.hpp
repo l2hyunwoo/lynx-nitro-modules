@@ -63,6 +63,8 @@ struct Capture {
   Engine& engine;
   std::atomic<int>& live;
   std::function<void()> run;
+  // Not a weak_ptr: libc++ counts those in its library, where ThreadSanitizer on Linux does not see the order.
+  const std::shared_ptr<std::atomic<bool>> destroyed = std::make_shared<std::atomic<bool>>(false);
   // Submitted while the environment ends: abandon() leaks it or already ran, and then it dies at once.
   const bool afterEnd = !engine.usable();
   Capture(Engine& engine, std::atomic<int>& live) : engine(engine), live(live) { ++live; }

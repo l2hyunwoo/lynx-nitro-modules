@@ -52,6 +52,7 @@ void Engine::end() {
 
 Capture::~Capture() {
   --live;
+  *destroyed = true;
   if (afterEnd) return;
   if (!engine.runtimeAlive) return;
   if (!engine.onJs()) {
