@@ -22,7 +22,7 @@ description: Check how a host ends - shutdown, detach and environment end. Use a
 | packages/lynx-nitro-modules/cpp/src/MicrotaskCheckpoint.cpp | run, dispose | Runs after each task, disposed once before the threadsafe function |
 | README.md | Shutdown | The contract this check follows |
 
-- sync: 25b0fab
+- sync: 40d054b
 
 ## Run
 
@@ -51,7 +51,7 @@ Each run has three parts:
 
 `native/engine.cpp` stands in for Node-API and the JSI runtime, and fails when they are used on the wrong thread or too late.
 
-The desktop suite `delivery` checks the same promise with the real Nitro `Promise` and `Callback`, node-api-jsi and Node: native threads deliver results while the runtime shuts down, detaches or is terminated.
+The desktop suite `delivery` checks the same promise with the real Nitro `Promise` and `Callback`, node-api-jsi and Node: native threads deliver results while the runtime shuts down, detaches, or loses its environment between two tasks.
 
 ```sh
 bun run test:desktop --suite delivery
@@ -97,18 +97,26 @@ A listener must call it on the JS thread. From another thread, `detach` returns 
 
 ### Small closures on libc++
 
-libc++ keeps a closure of up to 16 bytes, for example one captured `shared_ptr`, inside `std::function` and copies it when the function is moved. `enqueue` clears its source under the lock that publishes the job, so the last copy of a capture dies on the JS thread. Half of the replayed paths and half of the random rounds submit such closures.
+libc++ keeps a closure of up to 16 bytes, for example one captured `shared_ptr`, inside `std::function` and copies it when the function is moved. `enqueue` and `runSync` clear their source under the lock that publishes the job, and `runAsync` clears the function of its caller before that. So the last copy of a capture dies on the JS thread. Half of the replayed paths and half of the random rounds submit such closures. Some random callers keep their function object for a while after the task ran.
 
 ### Related limit: `runSync` after close
 
 `runSync` throws when the dispatcher is closed, and its closure dies on the calling thread.
 A caller must not capture JSI values in a `runSync` closure that can run after detach.
-The checks give `runSync` closures no such capture.
+The random rounds check that only a refused closure dies there.
+
+### Known limit: an environment that ends inside a task
+
+`pump` checks once, before a task, whether the environment can still run JS. If JS is stopped while the task runs, the next Node-API call of the task fails, and node-api-jsi crashes the process on purpose. Its `CHECK_ELSE_CRASH` ends in `__builtin_trap()`, so a release build crashes too.
+In Node, `worker.terminate()` from another thread can do this. `LNM_DELIVERY=terminate:0 bun run test:desktop --suite delivery` shows it in some runs.
+Lynx 4.3.0 cannot: it destroys the runtime in a task of its own on the JS thread, and the Node-API of PrimJS 4.3.0 has no state in which JS can no longer run (`can_call_into_js()` is always true). This comes from reading their source.
+A check in `HostDispatcher` cannot close the gap, because JS can stop between any two calls inside Nitro. The fix belongs in node-api-jsi: throw instead of crash.
+The suite ends the environment only between two tasks.
 
 ### Bound and assumptions
 
 - Model: two or three producers with one submission each, one of them synchronous. One `shutdown()`, and up to three calls that end the host (two lifecycle detaches, or one lifecycle, one from another thread and one `detachGracefully()`), at any time and in any order. The environment can end at any time when no call on the host is running.
-- Replay: every transition of the models with one or two producers. `--wide` adds an environment end to the model with all calls.
+- Replay: every transition of the models with one or two producers, and of a detach from another thread with an environment end before its release. `--wide` adds an environment end to the model with all calls.
 - Race: one to three producers with one or two submissions each, 4000 rounds in 2 graceful modes and 4000 rounds in 7 other modes. A cancel listener submits again, calls `runSync` and `beginRequest`, and throws. Random schedules are not exhaustive.
 - Progress assumes that the JS thread keeps running, and that producers and started calls finish.
 - A detach inside a JS task takes the same steps as one from another thread while the JS thread is busy, so the model has no extra step for it. The race check runs it.
@@ -119,7 +127,10 @@ Not covered:
 
 - An exception from `onRelease_()`. `EnvHost::releaseRuntime` only runs destructors and deleters, and an exception from a destructor ends the process.
 - `setHold`. Only tests use it. `setHold(false)` wakes the JS thread once, so a test that held several jobs must call it once for each job.
-- Plain `runAsync` jobs have no cancel listener. When they are cancelled, only their closures die, or leak if the environment ends without a detach.
+- Plain `runAsync` jobs have no cancel listener. When they are cancelled, only their closures die, or leak if the environment ends without a detach. The random rounds submit them; the model does not tell them apart.
+- An environment that ends inside a task, see above.
+- A task, or the destructor of a closure, that calls the dispatcher again. Only cancel listeners do so here.
+- Cancel notices that run or are destroyed on another thread while `release()` runs. The model treats a cancelled job as settled at the unlock, so it does not see this overlap. The random rounds can reach it, but no rule names it.
 - `runSync` on the JS thread, a failing `EnvHost::attach`, real JSI values, and the threadsafe functions and environment end of PrimJS.
 
 ## Maintain

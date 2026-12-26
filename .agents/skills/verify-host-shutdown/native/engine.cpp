@@ -53,7 +53,7 @@ void Engine::end() {
 Capture::~Capture() {
   --live;
   *destroyed = true;
-  if (afterEnd) return;
+  if (afterEnd || refused) return;
   if (!engine.runtimeAlive) return;
   if (!engine.onJs()) {
     // Once the environment ends without a release, nothing collects closures any more.

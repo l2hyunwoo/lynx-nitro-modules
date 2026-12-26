@@ -67,6 +67,7 @@ struct Capture {
   const std::shared_ptr<std::atomic<bool>> destroyed = std::make_shared<std::atomic<bool>>(false);
   // Submitted while the environment ends: abandon() leaks it or already ran, and then it dies at once.
   const bool afterEnd = !engine.usable();
+  bool refused = false; // runSync threw before it took the closure, so the caller still owns it
   Capture(Engine& engine, std::atomic<int>& live) : engine(engine), live(live) { ++live; }
   Capture(const Capture&) = delete;
   ~Capture();

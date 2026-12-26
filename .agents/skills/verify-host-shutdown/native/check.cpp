@@ -31,6 +31,7 @@ static const char* kNames[] = {"graceful", "detach-gracefully-direct", "detach-o
 
 struct Round {
   std::atomic<int> submitted{0}, ran{0}, cancelled{0}, live{0};
+  std::atomic<int> plain{0}, plainRan{0}; // runAsync has no cancel listener, so only its closure tells what happened
   std::atomic<bool> endStarted{false};
   std::mutex earlyMutex;
   std::vector<std::shared_ptr<std::atomic<bool>>> early; // submitted before the end began
@@ -70,6 +71,21 @@ static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patienc
   };
 
   auto submit = [&](std::mt19937& local) {
+    if (local() % 3 == 0) {
+      auto taskRan = std::make_shared<std::atomic<bool>>(false);
+      std::function<void()> function = closureOf(std::make_shared<Capture>(e, r.live), [&r, &e, taskRan] {
+        if (!e.usable() || !e.onJs()) fail("a task ran after release or off the JS thread");
+        if (taskRan->exchange(true)) fail("task settled twice");
+        e.microtasksQueued = true;
+        ++r.plainRan;
+      }, gSmall);
+      ++r.plain;
+      dispatcher->runAsync(std::move(function));
+      // A caller may keep its function object for longer than the task lives. Nothing of the closure may be left in it.
+      for (int i = 0; i < 20 && !*taskRan; ++i) std::this_thread::sleep_for(std::chrono::microseconds(20));
+      jitter(local);
+      return;
+    }
     ++r.submitted;
     auto settled = std::make_shared<std::atomic<int>>(0);
     auto run = [&r, &e, settled, settleOnce] {
@@ -80,13 +96,19 @@ static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patienc
       ++r.ran;
     };
     if (local() % 3 == 0) {
-      // runSync destroys its closure on the caller when closed, so it carries no Capture.
+      auto capture = std::make_shared<Capture>(e, r.live);
+      auto& refused = capture->refused;
+      auto function = closureOf(std::move(capture), run, gSmall);
       try {
-        dispatcher->runSync(run);
+        dispatcher->runSync(std::move(function));
       } catch (const std::runtime_error&) {
         settleOnce(settled);
         ++r.cancelled;
+        // The dispatcher clears the closures it takes. One that is left was refused, and it dies here.
+        if (function) refused = true;
       }
+      if (*settled != 1) fail("runSync returned before its task was settled");
+      jitter(local); // the JS thread drops its closure after it wakes this one
       return;
     }
     // The closure must be the only owner; a local copy would die on this thread.
@@ -184,9 +206,9 @@ static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patienc
       else if ((e.functionReleased || e.state == Engine::Dead) && threadsLeft == 0) done = true;
     }
     if (call) {
-      const int before = r.ran;
+      const int before = r.ran + r.plainRan;
       e.runCall();
-      if (r.ran > before + 1) fail("two tasks ran in one call of the threadsafe function");
+      if (r.ran + r.plainRan > before + 1) fail("two tasks ran in one call of the threadsafe function");
     }
     if (done) break;
     if (Clock::now() > deadline) fail(dispatcher->released() ? "a producer never finished" : "shutdown never reached release");
@@ -197,6 +219,7 @@ static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patienc
   if (abandoned && mode != EnvEnds && mode != EnvTerminates) fail("the runtime was never released");
   if (e.state != Engine::Dead) e.end();
   if (r.ran + r.cancelled != r.submitted) fail("a submission was neither run nor cancelled");
+  if (graceful && r.plainRan != r.plain) fail("graceful shutdown dropped an admitted task");
   if (graceful && r.cancelled) fail("graceful shutdown cancelled an admitted completion");
   if (r.live && !abandoned) fail("a closure was never destroyed");
   if (counters().jsiEntriesInCleanup) fail("JSI was entered in an environment cleanup hook");
