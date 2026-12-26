@@ -44,6 +44,6 @@ Pod::Spec.new do |s|
       ["${PODS_TARGET_SRCROOT}/#{node_api_jsi}/node-api", "${PODS_TARGET_SRCROOT}/#{node_api_jsi}/src",
        '${PODS_TARGET_SRCROOT}/cpp/include'] + LynxNitroPods.nitro_header_paths('${PODS_TARGET_SRCROOT}')
     ),
-    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) JSI_VERSION=21',
+    **LynxNitroPods.cxx_definitions('JSI_VERSION=21'),
   }
 end

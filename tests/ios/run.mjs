@@ -1,5 +1,5 @@
 // Prepares and runs the iOS tests on a simulator.
-// Usage: node tests/ios/run.mjs [--suite probe|static|dynamic|example]... [--no-adapter] [--device "iPhone 17 Pro"]
+// Usage: node tests/ios/run.mjs --device <name or UDID> [--suite probe|static|dynamic|example]... [--configuration Debug|Release] [--no-adapter]
 // --no-adapter is the probe's negative control; it runs only the probe.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -13,25 +13,27 @@ const root = new URL('../../', import.meta.url).pathname;
 const { values } = parseArgs({
   options: {
     'no-adapter': { type: 'boolean' },
-    device: { type: 'string', default: 'iPhone 17 Pro' },
+    configuration: { type: 'string', default: 'Debug' },
+    device: { type: 'string' },
     suite: { type: 'string', multiple: true },
   },
 });
+if (!values.device) throw new Error('pass a simulator: --device <name or UDID>; `xcrun simctl list devices available` lists them');
 const SUITES = ['probe', 'static', 'dynamic', 'example'];
 const suites = values['no-adapter'] ? ['probe'] : (values.suite ?? SUITES);
 for (const suite of suites) if (!SUITES.includes(suite)) throw new Error(`unknown suite ${suite}; use ${SUITES.join(', ')}`);
 
 // xcodebuild matches a name only on the newest OS, so the simulator is passed by id.
 const simulators = JSON.parse(execFileSync('xcrun', ['simctl', 'list', 'devices', 'available', '-j'], { encoding: 'utf8' })).devices;
-const device = Object.values(simulators).flat().find(({ name }) => name === values.device);
-if (!device) throw new Error(`no simulator named ${values.device}`);
+const device = Object.values(simulators).flat().find(({ name, udid }) => name === values.device || udid === values.device);
+if (!device) throw new Error(`no simulator ${values.device}`);
 
 const run = (cwd, cmd, args, env = {}) => execFileSync(cmd, args, { cwd, stdio: 'inherit', env: { ...process.env, ...env } });
 const test = (cwd, project, name, args = [], env = {}) => {
   const result = join(root, 'build/ios', `result-${name}-${Date.now()}.xcresult`);
   let passed = true;
   try {
-    run(cwd, 'xcodebuild', ['test', '-quiet', '-jobs', '6', '-workspace', `${project}.xcworkspace`, '-scheme', project,
+    run(cwd, 'xcodebuild', ['test', '-quiet', '-jobs', '6', '-workspace', `${project}.xcworkspace`, '-scheme', project, '-configuration', values.configuration,
       '-destination', `platform=iOS Simulator,id=${device.udid}`, '-resultBundlePath', result, ...args], env);
   } catch {
     passed = false;
@@ -108,7 +110,8 @@ function example() {
   lynxLibraryPlugin();
   const gemPath = execFileSync('gem', ['env', 'gempath'], { encoding: 'utf8' }).trim();
   run(dir, 'pod', ['install', '--silent'], { GEM_PATH: `${gemPath}:${join(root, 'build/ios/gems')}` });
-  return test(dir, 'Example', 'example', ['-derivedDataPath', join(root, 'build/ios/example')]);
+  // The test uses `@testable import`, which a release build does not allow by default.
+  return test(dir, 'Example', 'example', ['-derivedDataPath', join(root, 'build/ios/example'), 'ENABLE_TESTABILITY=YES']);
 }
 
 const failed = suites.filter((suite) => !({ probe, example }[suite]?.() ?? integration(suite)));

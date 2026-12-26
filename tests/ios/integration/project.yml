@@ -18,6 +18,9 @@ settings:
       - $(NITRO)/apple/swift-bridge/include
       - $(LIBRARY)/ios/vendor/jsi
       - $(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/LynxNitroSwiftHeaders
+  configs:
+    Release:
+      GCC_PREPROCESSOR_DEFINITIONS: $(inherited) NDEBUG=1 # as in the pods, whose headers the app and the tests compile
 targets:
   IntegrationApp:
     type: application
@@ -32,6 +35,7 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         ALWAYS_SEARCH_USER_PATHS: YES # as in LynxNitro.podspec
         USE_HEADERMAP: NO
+        ENABLE_TESTABILITY: YES # the tests link to classes of the app, which a release build does not export
         USER_HEADER_SEARCH_PATHS: $(LIBRARY)/ios/vendor/node-api-jsi/node-api $(LIBRARY)/ios/vendor/node-api-jsi/src $(LIBRARY)/cpp/include
   # Plain Swift, without C++ interoperability, as in an ordinary app.
   LynxTests:
@@ -48,6 +52,8 @@ targets:
       - path: ../../../build/ios/runtime-tests.js
         buildPhase: resources
       - path: ../../upstream/test-runner/build/runtime-tests.json
+        buildPhase: resources
+      - path: ../../upstream/test-runner/build/runtime-test-skips.json
         buildPhase: resources
     settings:
       base:

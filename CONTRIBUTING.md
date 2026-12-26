@@ -36,7 +36,7 @@ bun install
 | `bun run test:primjs` | Nitro and the example app on the engines Lynx ships: QuickJS in both memory modes and JavaScriptCore. Needs macOS. Downloads PrimJS's source on the first run |
 | `bun run test:supervisor` | Checks that the runner reports crashes, timeouts and wrong builds as failures |
 | `bun run test:fixture-table` | Checks which upstream tests are skipped on desktop |
-| `bun run test:ios` | iOS probe on a simulator. Needs Xcode, XcodeGen and CocoaPods |
+| `bun run test:ios --device <simulator>` | iOS probe, Nitro modules with static and dynamic linking, and the example app. Needs Xcode, XcodeGen and CocoaPods |
 | `bun run test:android` | Android probe on a connected device or emulator. Needs the Android SDK and NDK |
 
 Each desktop suite writes its report and logs to `build/runs/`. CI uploads that folder when a job fails.

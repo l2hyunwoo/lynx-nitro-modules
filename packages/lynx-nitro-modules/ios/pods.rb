@@ -19,6 +19,17 @@ module LynxNitroPods
     (['$(inherited)'] + paths.map { |path| "\"#{path}\"" }).join(' ')
   end
 
+  # Settings of every target that compiles headers of Nitro or JSI. In a release configuration, Nitro leaves out its
+  # type checks, and an assertion of JSI would then stop the app instead. Xcode does not define NDEBUG by itself.
+  # CocoaPods sets ENABLE_NS_ASSERTIONS=NO in every release configuration, whatever its name is.
+  def cxx_definitions(*definitions)
+    {
+      'LYNX_NITRO_DEFINITIONS_NO' => 'NDEBUG=1',
+      'GCC_PREPROCESSOR_DEFINITIONS' =>
+        (['$(inherited)', '$(LYNX_NITRO_DEFINITIONS_$(ENABLE_NS_ASSERTIONS))'] + definitions).join(' '),
+    }
+  end
+
   # Header directories of the NitroModules pod whose sources are at `root`.
   def nitro_header_paths(root)
     clang_module_paths(root) + ["#{root}/ios/vendor/nitro-core/native/apple/swift-bridge/include"]
