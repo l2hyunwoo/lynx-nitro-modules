@@ -3,13 +3,33 @@
 source 'https://github.com/lynx-family/Specs.git'
 source 'https://cdn.cocoapods.org/'
 platform :ios, '16.0'
+# PrimJS and LynxWeakNodeAPI publish headers with the same names; one Pods project would mix them.
+install! 'cocoapods', :generate_multiple_pod_projects => true
 use_frameworks! if ENV['LNM_LINKAGE'] == 'dynamic'
 
 library = File.join(ENV.fetch('LNM_ROOT'), 'packages/lynx-nitro-modules')
 
 target 'IntegrationApp' do
   pod 'NitroModules', :path => library
-  target 'IntegrationTests' do
-    inherit! :search_paths
+  pod 'LynxNitro', :path => library
+  # Lynx compiles with -Werror, and the deployment target below makes it use deprecated API.
+  pod 'Lynx', '4.3.0', :modular_headers => true, :inhibit_warnings => true
+  pod 'PrimJS', '4.3.0', :subspecs => ['quickjs', 'napi']
+  %w[IntegrationTests LynxTests].each do |tests|
+    target tests do
+      inherit! :search_paths
+    end
+  end
+end
+
+# Xcode 27 rejects deployment targets below 15.0, which the pods of Lynx declare.
+post_install do |installer|
+  (installer.generated_projects + [installer.pods_project]).compact.uniq.each do |project|
+    project.targets.each do |target|
+      target.build_configurations.each do |config|
+        settings = config.build_settings
+        settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.0' if settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f < 16
+      end
+    end
   end
 end
