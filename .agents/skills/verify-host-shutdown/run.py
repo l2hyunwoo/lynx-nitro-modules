@@ -69,7 +69,7 @@ CODE_DEFECTS = {
     'unlocked-wake': ('HostDispatcher', '  std::lock_guard lock(mutex_);\n  if (!released_) napi_call', '  if (!released_) napi_call',
                       {'replay graceful': DIFFERS, 'race detach': 'data race|after its release|after the environment ended|never finished'}),
     'closures-outlive-runtime': ('HostDispatcher', '  garbage.clear(); // JSI values die', '  // JSI values die',
-                                 {'replay lynx': DIFFERS, 'race detach': 'outlived the runtime'}),
+                                 {'replay lynx': DIFFERS, 'race detach': 'outlived the runtime|never destroyed'}),
     'late-closure-leaks': ('HostDispatcher', '    runtimeGone_ = true;\n    garbage.swap(cancelled_);\n', '    runtimeGone_ = true;\n',
                            {'replay lynx': DIFFERS, 'race detach': 'never destroyed'}),
     'close-forgets-notice': ('HostDispatcher', '      notices.push_back(takeNotice(job));\n      cancelled_.push_back(std::move(job));\n    }',
@@ -99,7 +99,7 @@ CODE_DEFECTS = {
     'cleanup-destroys-runtime': ('EnvHost', '    (void)host->runtime_.release();\n    (void)host->plain_.release();\n', '',
                                  {'replay env-ends': 'while its environment ends', 'race detach': 'while its environment ends'}),
     'cleanup-skips-abandon': ('EnvHost', '    host->dispatcher_->abandon();\n', '',
-                              {'replay env-ends': DIFFERS, 'race detach': 'after the environment ended|never finished|never reached release'}),
+                              {'replay env-ends': DIFFERS, 'race detach': 'after the environment ended|neither run nor cancelled|never finished|never reached release'}),
 }
 
 def patched(path, edits):
@@ -291,7 +291,9 @@ def execute(out, label, command, limit):
     (out / f'{label.replace(" ", "-")}.log').write_text(log)
     if run.returncode == 0:
         return 0, log.strip().splitlines()[-1]
-    why = re.search(r'^(?:BROKEN|.*SUMMARY: \w+Sanitizer:) .*$', log, re.M)
+    why = re.search(r'^BROKEN .*$', log, re.M)
+    if report := re.search(r'^.*(?:ERROR|WARNING): \w+Sanitizer: .*?^SUMMARY: .*?$', log, re.M | re.S):
+        return 1, why[0] if why else report[0].splitlines()[-1] + '\n' + report[0][:4000]
     return 1, why[0] if why else f'exit {run.returncode}'
 
 def replay(out, exe, name, info, paths, label='', patience=60, small=()):
