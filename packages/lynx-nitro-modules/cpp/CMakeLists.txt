@@ -3,6 +3,7 @@ add_library(lynx_nitro_core STATIC
   ${CMAKE_CURRENT_LIST_DIR}/src/EnvHost.cpp
   ${CMAKE_CURRENT_LIST_DIR}/src/HostDispatcher.cpp
   ${CMAKE_CURRENT_LIST_DIR}/src/JscNodeApiAdapter.cpp
+  ${CMAKE_CURRENT_LIST_DIR}/src/MicrotaskCheckpoint.cpp
   ${JSI_ROOT}/jsi/jsi.cpp
   ${PATCHED}/node-api-jsi/src/NodeApiJsiRuntime.cpp
   ${PATCHED}/node-api-jsi/src/ApiLoaders/NodeApi.cpp

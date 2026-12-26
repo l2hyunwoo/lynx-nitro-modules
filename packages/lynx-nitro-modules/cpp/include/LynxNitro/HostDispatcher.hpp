@@ -1,5 +1,6 @@
 #pragma once
 
+#include <LynxNitro/MicrotaskCheckpoint.hpp>
 #include <NitroModules/Dispatcher.hpp>
 #include <node_api.h>
 
@@ -45,6 +46,8 @@ class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enab
   void runAsyncCancellable(std::function<void()>&& function, std::function<void()>&& onCancel);
 #endif
   bool isOnDispatcher() override;
+  // Nitro calls this after a synchronous callback, also while its error unwinds.
+  void leaveJS(facebook::jsi::Runtime& runtime) noexcept override;
 
   // Close phase: rejects queued work and returns without waiting for the running task.
   // Release then runs now (Lifecycle, also when already closed) or on a later JS-thread turn (OtherThread, InTask).
@@ -68,7 +71,7 @@ class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enab
     std::function<void()> onCancel;
     std::shared_ptr<std::promise<void>> waiter;
   };
-  explicit HostDispatcher(std::function<void()> onRelease);
+  HostDispatcher(napi_env env, std::function<void()> onRelease);
   static void pump(napi_env env, napi_value, void* context, void*);
   void enqueue(Job&& job);
   void step();
@@ -94,6 +97,7 @@ class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enab
   bool runtimeGone_ = false; // set after onRelease_ returned, or when the env ended without release
   bool hold_ = false;
   napi_threadsafe_function tsfn_ = nullptr;
+  MicrotaskCheckpoint microtasks_;
   std::thread::id js_ = std::this_thread::get_id();
   std::function<void()> onRelease_;
 };
