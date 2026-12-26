@@ -36,9 +36,15 @@ const oldNitroModule = (issuer: string) =>
     'The module was built for Nitro 0.x. Use a version of it that supports Nitro 1.0.'
   )
 
+// `//` and `/*` also occur in URLs, globs and regular expressions, where removing
+// what follows would hide calls.
+const COMMENT = /(?<![\w*:\\/"'`])(?:\/\*[^]*?\*\/|\/\/.*)/g
+
 function usesNitro0(file: string): boolean {
-  const code = readFileSync(file, 'utf8').replace(/\/\*[^]*?\*\/|\/\/.*/g, '')
-  return /\bNitroModules\s*\.\s*createHybridObject\b/.test(code)
+  const code = readFileSync(file, 'utf8').replace(COMMENT, ' ')
+  const renamed = [...code.matchAll(/\bNitroModules\s*(?:as\s|:)\s*([\w$]+)/g)].map(([, name]) => name.replaceAll('$', '\\$'))
+  const names = ['NitroModules', ...new Set(renamed)].join('|')
+  return new RegExp(`(?<![\\w$])(?:${names})\\s*(?:\\?\\s*)?\\.\\s*createHybridObject\\b`).test(code)
 }
 
 /**
@@ -52,8 +58,8 @@ export function pluginLynxNitro({ reactNativeModules = false }: LynxNitroPluginO
     name: 'lynx-nitro-modules',
     setup(api) {
       api.modifyBundlerChain((chain) => {
-        chain.resolve.alias.set('nitro-core$', entry('index.js'))
-        if (reactNativeModules) chain.resolve.alias.set('react-native-nitro-modules$', entry('react-native.js'))
+        chain.resolve.alias.set('nitro-core', entry('index.js'))
+        if (reactNativeModules) chain.resolve.alias.set('react-native-nitro-modules', entry('react-native.js'))
       })
       if (!reactNativeModules) return
 

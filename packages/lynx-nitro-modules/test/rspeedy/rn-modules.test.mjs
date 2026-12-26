@@ -33,6 +33,13 @@ test('a module built for Nitro 0.x fails the build with an explanation', () => {
   assert.match(output(build), /react-native-mmkv\/\S+ calls `NitroModules\.createHybridObject`, which Nitro 1\.0 removed\./)
 })
 
+test('every way of calling the Nitro 0.x API fails the build, and mentioning it in a comment does not', () => {
+  const build = node(path('nitro-0.mjs'))
+  assert.notEqual(build.status, 0)
+  const stopped = [...output(build).matchAll(/([\w-]+)\.js calls `NitroModules\.createHybridObject`/g)].map(([, name]) => name)
+  assert.deepEqual([...new Set(stopped)].sort(), ['after-regex', 'after-url', 'between-templates', 'in-template', 'optional-call', 'renamed-import'])
+})
+
 test('the replacement has every export of react-native-nitro-modules, and views say why they fail', async () => {
   const replacement = await import(new URL('../../lib/react-native.js', import.meta.url))
   const lynx = await import('lynx-nitro-modules')
