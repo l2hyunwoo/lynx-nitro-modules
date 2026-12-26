@@ -103,6 +103,28 @@ final class LifecycleTests: XCTestCase {
     assertReleased(1)
   }
 
+  /// The Swift functions wait for promises that JS never settles. The engine destroys the promises with the environment.
+  func testCloseWhileSwiftWaitsForAPromise() throws {
+    for engine in TestRuntime.Engine.allCases {
+      for _ in 0..<5 {
+        try autoreleasepool {
+          let runtime = TestRuntime(engine)
+          runtime.run("""
+            var object = new (NitroModulesProxy.getHybridClass('test.TestObjectSwiftKotlin'))();
+            var never = function () { return new Promise(function () {}); };
+            object.awaitAndGetPromise(never());
+            object.awaitPromise(never());
+            object.callbackAsyncPromise(function () { report('called back'); return never(); });
+            """)
+          XCTAssertEqual(try runtime.next() as? String, "called back", engine.rawValue)
+          RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+          runtime.close()
+        }
+      }
+    }
+    assertReleased(10)
+  }
+
   /// Nitro does not replace a global that exists already.
   func testFailedInstallationIsReported() throws {
     for engine in TestRuntime.Engine.allCases {
