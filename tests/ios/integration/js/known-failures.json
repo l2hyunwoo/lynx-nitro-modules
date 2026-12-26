@@ -1,0 +1,230 @@
+{
+  "collections.AnyJSON / TestObjectCpp / copyAnyMap(...) rejects a map containing bigint": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON / TestObjectSwiftKotlin / copyAnyMap(...) rejects a map containing bigint": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON serialization / TestObjectCpp / mapRoundtrip(...) rejects a bigint beyond int64": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON serialization / TestObjectSwiftKotlin / mapRoundtrip(...) rejects a bigint beyond int64": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectCpp / copyAnyMap(...) rejects the int64 boundaries as bigints": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectCpp / mapRoundtrip(...) rejects a bigint value": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectCpp / mapRoundtrip(...) rejects a negative bigint value": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectCpp / mapRoundtrip(...) rejects the int64 boundaries as bigints": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectSwiftKotlin / copyAnyMap(...) rejects the int64 boundaries as bigints": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectSwiftKotlin / mapRoundtrip(...) rejects a bigint value": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectSwiftKotlin / mapRoundtrip(...) rejects a negative bigint value": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "collections.AnyJSON values / TestObjectSwiftKotlin / mapRoundtrip(...) rejects the int64 boundaries as bigints": {
+    "kind": "fails",
+    "error": "expected [Function] to throw an error",
+    "reason": "JSON.stringify of PrimJS's QuickJS accepts a BigInt instead of throwing a TypeError.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.AnyJSON top-level values / TestObjectCpp / copyAnyMap(...) preserves every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "small positive exponent: expected +0 to deeply equal 1e-100",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.AnyJSON top-level values / TestObjectCpp / mapRoundtrip(...) preserves every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "small positive exponent: expected +0 to deeply equal 1e-100",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.AnyJSON top-level values / TestObjectSwiftKotlin / copyAnyMap(...) preserves every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "small positive exponent: expected +0 to deeply equal 1e-100",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.AnyJSON top-level values / TestObjectSwiftKotlin / mapRoundtrip(...) preserves every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "small positive exponent: expected +0 to deeply equal 1e-100",
+    "reason": "JSON.stringify of PrimJS's QuickJS writes 1e-100 as 0.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / createJSON(...) parses every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "no matched low surrogate in string",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / createJSON(...) throws for malformed native JSON and remains usable": {
+    "kind": "fails",
+    "error": "input data is empty",
+    "reason": "JSON.parse of PrimJS's QuickJS throws for malformed text, but with other messages than the test looks for.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / createJSONAsync(...) parses every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "no matched low surrogate in string",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / createJSONAsync(...) rejects malformed native JSON and remains usable": {
+    "kind": "fails",
+    "error": "input data is empty",
+    "reason": "JSON.parse of PrimJS's QuickJS throws for malformed text, but with other messages than the test looks for.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / createResolvedJSON(...) parses every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "no matched low surrogate in string",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / createResolvedJSON(...) rejects malformed native JSON and remains usable": {
+    "kind": "fails",
+    "error": "input data is empty",
+    "reason": "JSON.parse of PrimJS's QuickJS throws for malformed text, but with other messages than the test looks for.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / pending JSON promises parse every JSON kind, nesting and escapes": {
+    "kind": "fails",
+    "error": "no matched low surrogate in string",
+    "reason": "JSON.parse of PrimJS's QuickJS rejects an escaped surrogate without its pair.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "data.C++ AnyJSON native text / pending JSON promises reject malformed native JSON and remain usable": {
+    "kind": "fails",
+    "error": "input data is empty",
+    "reason": "JSON.parse of PrimJS's QuickJS throws for malformed text, but with other messages than the test looks for.",
+    "engines": [
+      "quickjs"
+    ]
+  },
+  "memory.Memory / TestObjectCpp / NitroModules.updateMemorySize(obj) updates external memory pressure": {
+    "kind": "fails",
+    "error": "Hermes instrumentation is unavailable!",
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has."
+  },
+  "memory.Memory / TestObjectSwiftKotlin / NitroModules.updateMemorySize(obj) updates external memory pressure": {
+    "kind": "fails",
+    "error": "Hermes instrumentation is unavailable!",
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has."
+  },
+  "memory.NitroModules memory / NitroModules.createNativeArrayBuffer(...) reports external memory pressure": {
+    "kind": "fails",
+    "error": "Hermes instrumentation is unavailable!",
+    "reason": "Reads HermesInternal.getInstrumentedStats(), which only Hermes has."
+  },
+  "nitro-modules.NitroModules / version matches the nitro-core JS package": {
+    "kind": "fails",
+    "error": "expected false to equal true",
+    "reason": "The bundle embeds nitro-core's package.json from the source tree, whose version is not the published nightly version."
+  },
+  "objects.HybridObject `this` binding / TestObjectCpp / a destructured method throws because `this` is unbound": {
+    "kind": "fails",
+    "error": "`this` does not have a NativeState!",
+    "reason": "JSC passes globalThis to a native function called without a receiver, so Nitro reports a missing NativeState instead of an unbound `this`. The call still throws.",
+    "engines": [
+      "jsc"
+    ]
+  },
+  "objects.HybridObject `this` binding / TestObjectSwiftKotlin / a destructured method throws because `this` is unbound": {
+    "kind": "fails",
+    "error": "`this` does not have a NativeState!",
+    "reason": "JSC passes globalThis to a native function called without a receiver, so Nitro reports a missing NativeState instead of an unbound `this`. The call still throws.",
+    "engines": [
+      "jsc"
+    ]
+  }
+}

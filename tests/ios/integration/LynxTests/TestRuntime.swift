@@ -99,6 +99,10 @@ final class TestRuntime {
     lynx = runtime
   }
 
+  static func resource(_ name: String) throws -> String {
+    try String(contentsOf: Bundle(for: TestReporter.self).bundleURL.appendingPathComponent(name), encoding: .utf8)
+  }
+
   /// Runs `body` as a script. It can use `report(value)`, `tt` and `NitroModulesProxy`; an exception is reported as
   /// `{ thrown: message }`.
   func run(_ body: String) {
