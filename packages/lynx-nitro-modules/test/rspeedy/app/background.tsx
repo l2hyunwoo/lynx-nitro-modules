@@ -14,8 +14,6 @@ async function run() {
   })
 }
 
-if (__BACKGROUND__) void run()
-
 function App() {
   useEffect(() => void run(), [])
   return <view />
