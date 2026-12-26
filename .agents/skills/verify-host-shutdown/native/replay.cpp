@@ -1,4 +1,4 @@
-// Runs the real code along paths of the model and compares the state after every step. Usage: replay <paths file> <seconds before a hang> [small]
+// Runs the real code along paths of the model and compares the state after every step. Usage: replay <paths file> <seconds before a hang>
 // run.py writes the file: "path <a|s per producer>" starts a path, then one "<action> <argument> <state>" per line.
 #include "engine.hpp"
 #include <cstdio>
@@ -243,7 +243,6 @@ int main(int argc, char** argv) {
   std::ifstream file(argc > 2 ? argv[1] : "");
   if (!file) { std::fprintf(stderr, "usage: replay <paths file> <seconds>\n"); return 2; }
   gPatience = std::atoi(argv[2]);
-  gSmall = argc > 3;
   std::map<std::string, std::unique_ptr<Actor>> actors;
   std::unique_ptr<Path> path;
   std::string line, trail;
@@ -257,6 +256,7 @@ int main(int argc, char** argv) {
       if (path) path->finish();
       trail.clear();
       gWhere = "path " + std::to_string(++paths);
+      gSmall = paths % 2;
       path = std::make_unique<Path>(actors, arg);
       continue;
     }

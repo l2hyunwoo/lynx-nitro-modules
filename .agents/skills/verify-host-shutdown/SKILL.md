@@ -22,7 +22,7 @@ description: Check how a host ends - shutdown, detach and environment end. Use a
 | packages/lynx-nitro-modules/cpp/src/MicrotaskCheckpoint.cpp | run, dispose | Runs after each task, disposed once before the threadsafe function |
 | README.md | Shutdown | The contract this check follows |
 
-- sync: 5a2518c
+- sync: 25b0fab
 
 ## Run
 
@@ -95,15 +95,9 @@ State text of the replay: the flags `acceptingRequests_ onQuiescent_ closed_ dra
 The lifecycle listeners call `detach(DetachSite::Lifecycle)` from `onRuntimeDetach`, without `shutdown()` before it. Runtimes that share an environment each call it, and then the environment ends. The model `lynx` covers this, also when producers are still at work.
 A listener must call it on the JS thread. From another thread, `detach` returns before the release, and the environment must not end yet.
 
-### Known limit: small closures on libc++
+### Small closures on libc++
 
-libc++ keeps a closure of up to 16 bytes, for example one captured `shared_ptr`, inside `std::function` and copies it when the function is moved. So a copy stays on the submitting thread until `runAsync` returns. If the JS thread destroys its own copy first, the captured value dies on the submitting thread, and it can outlive the runtime.
-node-api-jsi accepts the release of a JSI value on any thread and after the runtime, so this does not crash with JSI values. A captured object that must die on the JS thread is not safe.
-The checks use larger closures. This command shows the difference and exits 1 on libc++:
-
-```sh
-python3 .agents/skills/verify-host-shutdown/run.py --small-closures
-```
+libc++ keeps a closure of up to 16 bytes, for example one captured `shared_ptr`, inside `std::function` and copies it when the function is moved. `enqueue` clears its source under the lock that publishes the job, so the last copy of a capture dies on the JS thread. Half of the replayed paths and half of the random rounds submit such closures.
 
 ### Related limit: `runSync` after close
 

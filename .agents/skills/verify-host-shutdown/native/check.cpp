@@ -1,4 +1,4 @@
-// Runs the real code under random thread schedules. Usage: check <rounds> <seed> <graceful|detach> <seconds before a hang> [small]
+// Runs the real code under random thread schedules. Usage: check <rounds> <seed> <graceful|detach> <seconds before a hang>
 #include "engine.hpp"
 #include <chrono>
 #include <cstdio>
@@ -206,7 +206,6 @@ int main(int argc, char** argv) {
   if (argc < 5) { std::fprintf(stderr, "usage: check <rounds> <seed> <graceful|detach> <seconds>\n"); return 2; }
   const unsigned rounds = std::atoi(argv[1]);
   std::mt19937 rng(std::atoi(argv[2]));
-  gSmall = argc > 5;
   const int first = std::string(argv[3]) == "graceful" ? 0 : DetachOther;
   const int count = first ? ModeCount - first : DetachOther;
   const std::chrono::seconds patience(std::atoi(argv[4]));
@@ -221,6 +220,7 @@ int main(int argc, char** argv) {
   for (; gRound < rounds; ++gRound) {
     const auto mode = static_cast<Mode>(first + gRound % count);
     gMode = kNames[mode];
+    gSmall = rng() % 2;
     playRound(mode, rng, patience);
   }
   std::printf("OK %u rounds\n", rounds);

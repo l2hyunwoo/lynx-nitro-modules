@@ -58,10 +58,12 @@ CODE_DEFECTS = {
                           {'replay graceful': DIFFERS, 'race graceful': 'never reached release'}),
     'ignore-leases': ('HostDispatcher', 'onQuiescent_ && requests_ == 0', 'onQuiescent_',
                       {'replay graceful': DIFFERS, 'race graceful': 'graceful shutdown cancelled'}),
-    'late-closure-ignores-release-window': ('HostDispatcher', 'if (!runtimeGone_) cancelled_', 'if (!released_) cancelled_',
+    'late-closure-ignores-release-window': ('HostDispatcher', 'if (!runtimeGone_) {', 'if (!released_) {',
                                             {'replay lynx': DIFFERS + '|off the JS thread', 'race detach': 'off the JS thread'}),
-    'late-job-dies-on-caller': ('HostDispatcher', 'if (!runtimeGone_) cancelled_.push_back(std::move(job));', '',
+    'late-job-dies-on-caller': ('HostDispatcher', '        cancelled_.push_back(std::move(job));\n        job = {};\n', '',
                                 {'replay lynx': 'off the JS thread', 'race detach': 'off the JS thread'}),
+    'closure-copy-stays': ('HostDispatcher', '      queue_.push_back(std::move(job));\n      job = {};\n', '      queue_.push_back(std::move(job));\n',
+                           {'replay graceful': DIFFERS, 'race detach': 'off the JS thread'}),
     'second-detach-ignored': ('HostDispatcher', 'if (closed_ && site != DetachSite::Lifecycle) return;', 'if (closed_) return;',
                               {'race detach': 'returned before the release'}),
     'second-host-detach-ignored': ('EnvHost', 'if (!first && site != DetachSite::Lifecycle) return;', 'if (!first) return;',
@@ -299,12 +301,12 @@ def execute(out, label, command, limit):
         return 1, why[0] if why else '\n'.join([report[0].splitlines()[-1], *(line[:200] for line in report[0].splitlines()[:80])])
     return 1, why[0] if why else f'exit {run.returncode}'
 
-def replay(out, exe, name, info, paths, label='', patience=60, small=()):
-    code, text = execute(out, f'replay {name}{label}', [exe, paths, patience, *small], 1200)
+def replay(out, exe, name, info, paths, label='', patience=60):
+    code, text = execute(out, f'replay {name}{label}', [exe, paths, patience], 1200)
     return code, text, f'{("HOLDS ", "BREAKS", "ERROR ")[code]} replay {name}{label}: {info if code == 0 else text}'
 
-def race(out, exe, modes, args, label='', patience=30, small=()):
-    code, text = execute(out, f'race {modes}{label}', [exe, args.rounds, args.seed, modes, patience, *small], 1200)
+def race(out, exe, modes, args, label='', patience=30):
+    code, text = execute(out, f'race {modes}{label}', [exe, args.rounds, args.seed, modes, patience], 1200)
     return code, text, f'{("HOLDS ", "BREAKS", "ERROR ")[code]} race {modes}{label}: ' + (f'{args.rounds} rounds, no data race' if code == 0 else text) + f' (seed {args.seed})'
 
 def main():
@@ -312,7 +314,6 @@ def main():
     parser.add_argument('--rounds', type=int, default=4000)
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--wide', action='store_true', help='larger models and more replayed paths')
-    parser.add_argument('--small-closures', action='store_true', help='submit closures that libc++ stores inside std::function, see SKILL.md')
     parser.add_argument('--self-test', action='store_true', help='inject known defects and require the named check to find each one')
     args = parser.parse_args()
     jar = Path(os.environ.get('TLA2TOOLS', '~/.cache/tlaplus/tla2tools-1.7.4.jar')).expanduser().resolve()
@@ -322,7 +323,6 @@ def main():
     out = Path(tempfile.mkdtemp(prefix='verify-host-shutdown-'))
     print(f'Results: {out}', flush=True)
     native, codes = Native(out), []
-    small = ('small',) if args.small_closures else ()
     # Two jobs with two threads each: 4 threads at most.
     with ThreadPoolExecutor(2) as pool:
         def paths(name, spec):
@@ -356,9 +356,9 @@ def main():
             return max(codes)
         jobs = [pool.submit(check_model, jar, out, name, spec) for name, spec in {**MODELS, **(WIDE_MODELS if args.wide else {})}.items()]
         exe = native.link('replay')
-        jobs += [pool.submit(lambda name=name, plan=plan: replay(out, exe, name, *plan.result(), small=small)) for name, plan in plans.items()]
+        jobs += [pool.submit(lambda name=name, plan=plan: replay(out, exe, name, *plan.result())) for name, plan in plans.items()]
         exe_race = native.link('race')
-        jobs += [pool.submit(race, out, exe_race, modes, args, small=small) for modes in ('graceful', 'detach')]
+        jobs += [pool.submit(race, out, exe_race, modes, args) for modes in ('graceful', 'detach')]
         for job in jobs:
             code, _, text = job.result()
             codes.append(code)
