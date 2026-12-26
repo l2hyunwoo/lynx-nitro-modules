@@ -111,6 +111,9 @@ jobs:
       - name: Desktop release build
         if: ${{ !cancelled() }}
         run: bun run test:desktop:release
+      - name: PrimJS
+        if: ${{ !cancelled() }}
+        run: bun run test:primjs
       - name: JavaScript package and example app
         if: ${{ !cancelled() }}
         run: bun run typecheck && bun run test:js && bun run test:js:host && bun run test:rspeedy && bun run test:example

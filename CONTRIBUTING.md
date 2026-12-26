@@ -7,6 +7,7 @@
 | `packages/lynx-nitro-modules/` | The library. `cpp/` holds the core: `EnvHost`, `HostDispatcher`, `JscNodeApiAdapter` |
 | `tests/desktop/` | Most changes are tested here: a Node addon (`cpp/`), its test suites (`suites/`) and the runner (`scripts/`) |
 | `tests/android/`, `tests/ios/` | Probe apps that run the core on PrimJS |
+| `tests/primjs/` | macOS hosts that run Nitro on PrimJS |
 | `tests/upstream/` | Nitro's own tests, copied by `sync:nitro`. Do not edit |
 | `patches/` | Patches for `nitro-core` and `node-api-jsi`, applied to a copy at build time |
 | `third_party/` | Hermes JSI (copied by `sync:nitro`) and the `node-api-jsi` submodule |
@@ -32,6 +33,7 @@ bun install
 | `bun run test:desktop --selection full` | All desktop suites. Use `--suite <name>` for one suite |
 | `bun run test:desktop:asan --selection full` | The same suites with AddressSanitizer |
 | `bun run test:desktop:tsan --selection full` | The same suites with ThreadSanitizer. CI runs this on Linux |
+| `bun run test:primjs` | Nitro and the example app on the engines Lynx ships: QuickJS in both memory modes and JavaScriptCore. Needs macOS. Downloads PrimJS's source on the first run |
 | `bun run test:supervisor` | Checks that the runner reports crashes, timeouts and wrong builds as failures |
 | `bun run test:fixture-table` | Checks which upstream tests are skipped on desktop |
 | `bun run test:ios` | iOS probe on a simulator. Needs Xcode, XcodeGen and CocoaPods |
