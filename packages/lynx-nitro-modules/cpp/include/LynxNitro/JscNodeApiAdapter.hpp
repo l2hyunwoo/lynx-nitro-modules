@@ -9,6 +9,8 @@ namespace lynxnitro {
 //   goes through UTF-16 with its length kept.
 // - napi_get_value_bigint_uint64/int64: PrimJS JSC decides `lossless` from strtoull/strtoll ERANGE only (or always
 //   true on iOS 18+ targets), so negative values pass as unsigned. `lossless` is recomputed from the decimal value.
+// - napi_define_properties: PrimJS JSC converts the name to a string even if it is a symbol. The exception makes JSC
+//   collect a symbolized stack trace for each property, which is slow.
 // Use it only when the runtime type is jsc. shortcut: the originals are process-wide, which holds while one
 // Node-API provider serves every JSC env of the process; key them by env if a second provider appears.
 class JscNodeApiAdapter final : public Microsoft::NodeApiJsi::IFuncResolver {

@@ -1,5 +1,5 @@
 // Values that PrimJS JSC converts wrongly round-trip correctly through JSI once JscNodeApiAdapter is on.
-// Run with TEST_RUNNER_LNM_JSC_ADAPTER=0 for the negative control: the NUL and negative BigInt checks must fail.
+// Run with TEST_RUNNER_LNM_JSC_ADAPTER=0 for the negative control: the NUL, negative BigInt and symbol checks must fail.
 #import <XCTest/XCTest.h>
 
 #include <LynxNitro/JscNodeApiAdapter.hpp>
@@ -42,6 +42,26 @@ static napi_status countingAdjust(napi_env env, int64_t change, int64_t* result)
   ++coreAdjustCalls;
   return originalAdjust(env, change, result);
 }
+// Counts symbols that reach the engine's napi_define_properties, which converts them to strings.
+static std::atomic<int> symbolDefinitions{0};
+static decltype(&napi_define_properties) originalDefine = nullptr;
+static napi_status countingDefine(napi_env env, napi_value object, size_t count, const napi_property_descriptor* properties) {
+  for (size_t i = 0; i < count; i++) {
+    napi_valuetype type = napi_undefined;
+    if (properties[i].name != nullptr) napi_typeof(env, properties[i].name, &type);
+    if (type == napi_symbol) ++symbolDefinitions;
+  }
+  return originalDefine(env, object, count, properties);
+}
+struct SymbolCountingResolver final : IFuncResolver {
+  IFuncResolver& inner;
+  explicit SymbolCountingResolver(IFuncResolver& resolver) : inner(resolver) {}
+  FuncPtr getFuncPtr(const char* name) override {
+    if (std::strcmp(name, "napi_define_properties") != 0) return inner.getFuncPtr(name);
+    originalDefine = reinterpret_cast<decltype(originalDefine)>(inner.getFuncPtr(name));
+    return reinterpret_cast<FuncPtr>(&countingDefine);
+  }
+};
 struct CountingResolver final : IFuncResolver {
   IFuncResolver& inner;
   explicit CountingResolver(IFuncResolver& resolver) : inner(resolver) {}
@@ -64,7 +84,8 @@ struct CountingResolver final : IFuncResolver {
 }
 
 - (void)setUp {
-  static WeakNodeApiResolver base;
+  static WeakNodeApiResolver engine;
+  static SymbolCountingResolver base(engine);
   static lynxnitro::JscNodeApiAdapter adapter(base);
   const char* flag = std::getenv("LNM_JSC_ADAPTER");
   bool adapterOn = flag == nullptr || std::strcmp(flag, "0") != 0;
@@ -117,6 +138,59 @@ struct CountingResolver final : IFuncResolver {
   XCTAssertEqual(JSIConverter<uint64_t>::fromJSI(rt, JSIConverter<uint64_t>::toJSI(rt, uint64Max)), uint64Max);
   XCTAssertTrue(JSIConverter<int64_t>::canConvert(rt, JSIConverter<int64_t>::toJSI(rt, int64Min)));
   XCTAssertTrue(JSIConverter<uint64_t>::canConvert(rt, JSIConverter<uint64_t>::toJSI(rt, uint64Max)));
+}
+
+- (void)testSymbolPropertyIsDefinedWithoutConvertingItsName {
+  napi_value object, symbol, value, descriptor, objectClass, global, get;
+  napi_create_object(_env, &object);
+  napi_create_symbol(_env, nullptr, &symbol);
+  napi_create_int32(_env, 7, &value);
+  int before = symbolDefinitions;
+  napi_property_descriptor property{nullptr, symbol, nullptr, nullptr, nullptr, value, napi_enumerable, nullptr};
+  XCTAssertEqual(_api->napi_define_properties(_env, object, 1, &property), napi_ok);
+  XCTAssertEqual(symbolDefinitions - before, 0, @"PrimJS converts the name to a string");
+
+  napi_get_global(_env, &global);
+  napi_get_named_property(_env, global, "Object", &objectClass);
+  napi_get_named_property(_env, objectClass, "getOwnPropertyDescriptor", &get);
+  napi_value args[] = {object, symbol};
+  XCTAssertEqual(napi_call_function(_env, objectClass, get, 2, args, &descriptor), napi_ok);
+  auto flag = [&](const char* name) {
+    napi_value result;
+    bool set = false;
+    napi_get_named_property(_env, descriptor, name, &result);
+    napi_get_value_bool(_env, result, &set);
+    return set;
+  };
+  int32_t stored = 0;
+  napi_get_named_property(_env, descriptor, "value", &value);
+  napi_get_value_int32(_env, value, &stored);
+  XCTAssertEqual(stored, 7);
+  XCTAssertTrue(flag("enumerable"));
+  XCTAssertFalse(flag("writable"));
+  XCTAssertFalse(flag("configurable"));
+
+  // Errors are those of PrimJS.
+  bool pending = true;
+  XCTAssertEqual(_api->napi_define_properties(_env, value, 1, &property), napi_object_expected);
+  XCTAssertEqual(_api->napi_define_properties(_env, nullptr, 1, &property), napi_invalid_arg);
+  napi_is_exception_pending(_env, &pending);
+  XCTAssertFalse(pending);
+
+  // The properties before a failing one stay, and those after it are not defined.
+  napi_value failing[] = {symbol, symbol, nullptr};
+  napi_create_symbol(_env, nullptr, &failing[0]);
+  napi_create_symbol(_env, nullptr, &failing[2]);
+  napi_property_descriptor batch[3];
+  for (int i = 0; i < 3; i++) batch[i] = {nullptr, failing[i], nullptr, nullptr, nullptr, i == 1 ? object : value, napi_enumerable, nullptr};
+  XCTAssertEqual(_api->napi_define_properties(_env, object, 3, batch), napi_pending_exception, @"symbol is read-only with another value");
+  napi_value exception;
+  napi_get_and_clear_last_exception(_env, &exception);
+  bool first = false, last = true;
+  napi_has_property(_env, object, failing[0], &first);
+  napi_has_property(_env, object, failing[2], &last);
+  XCTAssertTrue(first);
+  XCTAssertFalse(last);
 }
 
 // napi_adjust_external_memory is a no-op that returns its input (PrimJS

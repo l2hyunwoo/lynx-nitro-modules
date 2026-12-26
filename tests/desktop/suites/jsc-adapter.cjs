@@ -23,5 +23,15 @@ for (const value of bigints) {
 }
 check('strings match Node', () => assert.deepEqual(mismatches.strings, []));
 check('BigInt lossless matches Node', () => assert.deepEqual(mismatches.bigints, []));
+check('properties keep their name and attributes', () => {
+  for (const name of [Symbol('key'), 'key']) {
+    for (let bits = 0; bits < 8; bits++) {
+      const expected = { value: 7, writable: (bits & 1) !== 0, enumerable: (bits & 2) !== 0, configurable: (bits & 4) !== 0 };
+      const object = addon.jscAdapterDefine({}, name, 7, bits);
+      assert.deepEqual(Reflect.ownKeys(object).length, 2);
+      assert.deepEqual([Object.getOwnPropertyDescriptor(object, 'plain'), Object.getOwnPropertyDescriptor(object, name)], [expected, expected]);
+    }
+  }
+});
 finish({ suite: 'jsc-adapter', observed: { strings: Object.keys(strings).length, bigints: bigints.length, mismatches } });
 addon.detach('task');

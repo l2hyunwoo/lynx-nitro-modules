@@ -49,8 +49,24 @@ napi_value jscAdapterBigInt(napi_env env, napi_callback_info info) {
   return out;
 }
 
+// jscAdapterDefine(object, name, value, attributes): defines the property twice in one call, first with the name "plain".
+napi_value jscAdapterDefine(napi_env env, napi_callback_info info) {
+  auto values = args(env, info, 4);
+  int32_t attributes = 0;
+  check(napi_get_value_int32(env, values[3], &attributes), "attributes");
+  auto flags = static_cast<napi_property_attributes>(attributes);
+  napi_property_descriptor properties[] = {
+      {"plain", nullptr, nullptr, nullptr, nullptr, values[2], flags, nullptr},
+      {nullptr, values[1], nullptr, nullptr, nullptr, values[2], flags, nullptr},
+  };
+  auto define = reinterpret_cast<decltype(&napi_define_properties)>(adapter().getFuncPtr("napi_define_properties"));
+  check(define(env, values[0], 2, properties), "define");
+  return values[0];
+}
+
 ExportRegistrar r1("jscAdapterString", jscAdapterString);
 ExportRegistrar r2("jscAdapterBigInt", jscAdapterBigInt);
+ExportRegistrar r3("jscAdapterDefine", jscAdapterDefine);
 
 } // namespace
 } // namespace lynxnitro::desktop
