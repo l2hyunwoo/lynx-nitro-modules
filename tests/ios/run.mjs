@@ -2,10 +2,11 @@
 // Usage: node tests/ios/run.mjs [--suite probe|static|dynamic]... [--no-adapter] [--device "iPhone 17 Pro"]
 // --no-adapter is the probe's negative control; it runs only the probe.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { ts } from 'ts-morph';
 import { updatePatchedSources, updateTree } from '../../scripts/patches.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
@@ -69,12 +70,25 @@ function lynxLibraryPlugin() {
   return plugin;
 }
 
+// The scripts of the tests, bundled as an app's bundler does. PrimJS's QuickJS cannot parse logical assignment and
+// class static blocks, so upstream's bundle is compiled to an older syntax.
+function bundleScripts() {
+  run(root, 'bun', ['run', '--silent', 'build:js']);
+  run(root, 'bun', ['build', 'tests/ios/integration/js/e2e.js', '--format=iife', '--outfile=build/ios/e2e.js']);
+  const { outputText } = ts.transpileModule(readFileSync(join(root, 'tests/upstream/test-runner/build/runtime-tests.js'), 'utf8'), {
+    fileName: 'runtime-tests.js',
+    compilerOptions: { target: ts.ScriptTarget.ES2019, module: ts.ModuleKind.None, allowJs: true, alwaysStrict: false },
+  });
+  writeFileSync(join(root, 'build/ios/runtime-tests.js'), outputText);
+}
+
 // The pods in an app that links them as `linkage`. Each linkage keeps its own project, so builds stay incremental.
 function integration(linkage) {
   const source = join(root, 'tests/ios/integration');
   const dir = join(root, 'build/ios', linkage);
   mkdirSync(dir, { recursive: true });
   run(root, 'node', ['packages/lynx-nitro-modules/ios/stage-sources.mjs']);
+  bundleScripts();
   run(source, 'xcodegen', ['generate', '--quiet', '--spec', 'project.yml', '--project', dir]);
   installTestModules(join(dir, 'node_modules'));
   const podfile = join(source, 'Podfile');

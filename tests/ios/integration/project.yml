@@ -39,7 +39,16 @@ targets:
     platform: iOS
     dependencies:
       - target: IntegrationApp
-    sources: [LynxTests]
+    sources:
+      - LynxTests
+      - path: ../../../build/ios/e2e.js
+        buildPhase: resources
+      - path: js/known-failures.json
+        buildPhase: resources
+      - path: ../../../build/ios/runtime-tests.js
+        buildPhase: resources
+      - path: ../../upstream/test-runner/build/runtime-tests.json
+        buildPhase: resources
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
