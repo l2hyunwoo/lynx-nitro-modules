@@ -1,74 +1,109 @@
 ---
 name: verify-host-shutdown
-description: Check host shutdown and detach ordering. Use after changes to HostDispatcher, EnvHost shutdown, detach or release, or the request lease.
+description: Check how a host ends - shutdown, detach and environment end. Use after changes to HostDispatcher, EnvHost, MicrotaskCheckpoint or the request lease.
 ---
 
-# Shutdown runs admitted work, then releases once
+# A host settles every submission, then releases once
 
-A graceful shutdown runs every completion that a lease holder submits, and then releases the runtime.
-An immediate detach runs or cancels each submission exactly once.
-A closure passed to `runAsync` dies on the JS thread before the runtime is released. If it is submitted during or after
-the release, it must not die on the producer thread while the runtime still exists.
-A lifecycle detach returns only after the release, even when another detach started first.
+- A graceful shutdown runs every completion that a lease holder submits, and then releases the runtime.
+- Every other end runs or cancels each submission exactly once. This includes an environment that ends without a detach.
+- A closure passed to `runAsync` dies on the JS thread before the runtime is released. If it is submitted during the release, it must not die on the producer thread while the runtime still exists. If the environment ends without a detach, queued closures leak instead.
+- A lifecycle detach returns only when the runtime, the microtask function and the threadsafe function are released, even when another detach started first. The environment can end right after it.
+- No thread calls the threadsafe function after its release or after the environment ended.
 
 ## 커버
 
 | 파일 | 심볼 | 성질 |
 |---|---|---|
-| packages/lynx-nitro-modules/cpp/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, close, drain, wake, step, release | Queue, lease and release order |
+| packages/lynx-nitro-modules/cpp/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, runSync, close, drain, wake, step, release, abandon | Queue, lease, release and leak order |
 | packages/lynx-nitro-modules/cpp/include/LynxNitro/HostDispatcher.hpp | HostDispatcher, Request | State behind one mutex |
-| packages/lynx-nitro-modules/cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime | Entry points and runtime release |
+| packages/lynx-nitro-modules/cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime, onEnvCleanup | Entry points, runtime release and environment end |
+| packages/lynx-nitro-modules/cpp/include/LynxNitro/EnvHost.hpp | EnvHost | `detached_` |
+| packages/lynx-nitro-modules/cpp/src/MicrotaskCheckpoint.cpp | run, dispose | Runs after each task, disposed once before the threadsafe function |
 | README.md | Shutdown | The contract this check follows |
 
-- sync: 7697cbe
+- sync: 5a2518c
 
 ## Run
 
-Prerequisites: Python 3, Java 11+, clang++ with C++20 and ThreadSanitizer, and TLC 1.7.4.
+Prerequisites: Python 3, Java 11+, clang++ with C++20, AddressSanitizer and ThreadSanitizer, and TLC 1.7.4. On Linux also libc++.
 Put the jar at `~/.cache/tlaplus/tla2tools-1.7.4.jar`, or set `TLA2TOOLS` to its path. The runner checks its SHA-256.
 
 - URL: https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
 - SHA-256: `936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88`
 
-From the repository root (each command takes about 10 seconds):
+From the repository root:
 
 ```sh
-python3 .agents/skills/verify-host-shutdown/run.py              # current code
+python3 .agents/skills/verify-host-shutdown/run.py              # current code, a few minutes
 python3 .agents/skills/verify-host-shutdown/run.py --self-test  # every injected defect must be found
+python3 .agents/skills/verify-host-shutdown/run.py --wide       # larger models and more paths, for changes to the model or the locks
 ```
 
-Both commands exit 0. `--self-test` injects each defect into a temporary copy of the source and requires every check to fail.
-No node_modules, submodule or desktop build is needed.
+They exit 0. The runner uses at most 4 threads. No node_modules, submodule or desktop build is needed.
+CI runs the first two when a covered source file, this folder or the workflow changes.
 
-Each run has two parts:
+Each run has three parts:
 
 - `model`: TLC explores every order of the steps in `HostShutdown.tla`.
-- `code`: `native/check.cpp` runs the real `HostDispatcher.cpp` with real threads under ThreadSanitizer. Node-API and `EnvHost` are small stand-ins in `native/stubs`. Use `--rounds` and `--seed` to try more schedules.
+- `replay`: `native/replay.cpp` runs the real `HostDispatcher.cpp`, `EnvHost.cpp` and `MicrotaskCheckpoint.cpp` along paths that cover every transition of the smaller models. After each step it compares the state of the real objects with the model. For this, `run.py` replaces the mutex and the `detached_` flag in copies of the two headers with ones that stop at each use (`native/step.hpp`).
+- `race`: `native/check.cpp` runs the unchanged code with real threads and random timing under ThreadSanitizer. Use `--rounds` and `--seed` to try more schedules.
+
+`native/engine.cpp` stands in for Node-API and the JSI runtime, and fails when they are used on the wrong thread or too late.
+
+The desktop suite `delivery` checks the same promise with the real Nitro `Promise` and `Callback`, node-api-jsi and Node: native threads deliver results while the runtime shuts down, detaches or is terminated.
+
+```sh
+bun run test:desktop --suite delivery
+```
 
 ## Read the result
 
-Exit 0 holds, 1 breaks, 2 tool error. A broken model prints its steps. A broken code check prints the reason, mode, round and seed.
-In `--self-test`, `BREAKS` lines are expected; read the last line and the exit code.
+Exit 0 holds, 1 breaks, 2 tool error or timeout. A timeout on a busy machine says nothing about the code; run it again.
+A broken model prints its steps. A broken replay prints the path and both states. A broken race check prints the reason, mode, round and seed.
+In `--self-test`, `BREAKS` lines are expected; read the last line and the exit code. `MISSED` means that a check did not find its defect, or found it for another reason.
+
+State text of the replay: the flags `acceptingRequests_ onQuiescent_ closed_ draining_ released_ runtimeGone_`, then `L`eases, `Q`ueue, `K` = `cancelled_`, `T`hreadsafe-function calls, `D`etached, `R`untime alive, `F`unction not released, `E`nvironment alive. For each producer: lease, running, ran, cancelled, closure alive. Threads are `I`dle, `P`aused in a call, or `W`aiting in `runSync`.
 
 | Model step | Code |
 |---|---|
 | BeginRequest | `HostDispatcher::beginRequest` |
-| Submit / SubmitWake | `enqueue` (`runAsync`), `runSync` |
-| EndLease / EndLeaseWake | `Request::~Request` |
-| Shutdown / ShutdownWake | `EnvHost::shutdown`, `stopRequests` |
-| DetachClaim / DetachClose / DetachWake | `EnvHost::detach`, `close`. A lifecycle detach also finishes an earlier one |
-| Step / FinishTask / JsWake | `step` |
-| DetachGracefully | `EnvHost::detachGracefully`, `drain` |
-| Release | `release`, up to `released_ = true` |
-| RuntimeGone | `release`, up to `runtimeGone_ = true` |
+| Submit / SubmitWake / SyncReturns | `enqueue` or `runSync`; `wake`; the end of `runSync` |
+| EndLease / EndLeaseWake | `Request::~Request`; `wake` |
+| Shutdown / ShutdownWake | `EnvHost::shutdown` → `stopRequests`; `wake` |
+| DetachClaim | `detached_.exchange` in `EnvHost::detach` or `detachGracefully` |
+| DetachClose / DetachWake | `close`, with its notices; `wake` |
+| DrainClose / DetachWake | `drain`; `wake` |
+| Step | `pump`, and the first lock of `step` |
+| QuiescentClaim / QuiescentDrain / JsWake | `onQuiescent` → `EnvHost::detachGracefully`; `drain`; `wake` |
+| FinishTask / CheckDraining / JsWake | the job, its waiter and `microtasks_.run()`; the second lock of `step`; `wake` |
+| Release | the first lock of `release`, and the closures in `garbage` |
+| RuntimeDies | `onRelease_` → `EnvHost::releaseRuntime` |
+| RuntimeGone | the second lock of `release`, late closures and `microtasks_.dispose()` |
+| ReleaseFunction | `napi_release_threadsafe_function` in `release` |
+| PumpTerminating | `pump` when the environment can no longer run JS |
+| EnvCleanup / AbandonCheck / Abandon | `EnvHost::onEnvCleanup`; `released()` in `abandon`; the second lock of `abandon`, with its notices |
 
-### Why `released_` and `runtimeGone_` are separate
+### The order inside `release()`
 
-`release()` sets `released_` first, so that no thread wakes a released threadsafe function. The runtime still exists until `onRelease_()` returns.
-A producer that submits in that window after an immediate detach must not destroy its closure, because the closure can own JSI values.
-`enqueue` therefore keeps late closures until `runtimeGone_` is set, and `release()` destroys them on the JS thread.
-The code check submits inside the window in about half of the detach rounds. It uses no real JSI values.
-The defect `late-closure-ignores-release-window` restores the old condition. The model and the code check must both find it.
+1. `released_` is set first, so that no thread wakes a released threadsafe function. The runtime still exists until `onRelease_()` returns, so `enqueue` keeps late closures until `runtimeGone_` is set, and `release()` destroys them on the JS thread.
+2. `microtasks_.dispose()` comes after `onRelease_()`. Either order is safe: only the JS thread uses the function, and `run()` does nothing after `dispose()`.
+3. `napi_release_threadsafe_function` comes last. Its finalizer drops the reference that keeps the dispatcher alive, and the environment may end when `release()` returns. The engine stand-in fails if the runtime or the microtask function still exists at that point.
+
+### How Lynx ends a host
+
+The lifecycle listeners call `detach(DetachSite::Lifecycle)` from `onRuntimeDetach`, without `shutdown()` before it. Runtimes that share an environment each call it, and then the environment ends. The model `lynx` covers this, also when producers are still at work.
+A listener must call it on the JS thread. From another thread, `detach` returns before the release, and the environment must not end yet.
+
+### Known limit: small closures on libc++
+
+libc++ keeps a closure of up to 16 bytes, for example one captured `shared_ptr`, inside `std::function` and copies it when the function is moved. So a copy stays on the submitting thread until `runAsync` returns. If the JS thread destroys its own copy first, the captured value dies on the submitting thread, and it can outlive the runtime.
+node-api-jsi accepts the release of a JSI value on any thread and after the runtime, so this does not crash with JSI values. A captured object that must die on the JS thread is not safe.
+The checks use larger closures. This command shows the difference and exits 1 on libc++:
+
+```sh
+python3 .agents/skills/verify-host-shutdown/run.py --small-closures
+```
 
 ### Related limit: `runSync` after close
 
@@ -78,16 +113,25 @@ The checks give `runSync` closures no such capture.
 
 ### Bound and assumptions
 
-- Model: three producers with one submission each, one of them synchronous, one shutdown, at most one detach after it.
-- Code: one to three producers, one or two submissions each, 4000 graceful rounds in two modes and 4000 detach rounds in three modes. Random schedules are not exhaustive.
-- Progress assumes that the JS thread keeps running and that every producer finishes.
-- Excluded: `abandon()` and forced environment end, `setHold`, detach inside a JS task and direct `detachGracefully()` in the model (the code check covers both), an exception from `onRelease_()`, a cancel listener that calls the dispatcher again, submissions without a lease on the graceful path, `runSync` on the JS thread, real JSI values and the real Node-API.
-- A pass covers this model and these schedules only. For the real addon, run `node tests/desktop/scripts/run.mjs --suite graceful-detach`.
+- Model: two or three producers with one submission each, one of them synchronous. One `shutdown()`, and up to three calls that end the host (two lifecycle detaches, or one lifecycle, one from another thread and one `detachGracefully()`), at any time and in any order. The environment can end at any time when no call on the host is running.
+- Replay: every transition of the models with one or two producers. `--wide` adds an environment end to the model with all calls.
+- Race: one to three producers with one or two submissions each, 4000 rounds in 2 graceful modes and 4000 rounds in 7 other modes. A cancel listener submits again, calls `runSync` and `beginRequest`, and throws. Random schedules are not exhaustive.
+- Progress assumes that the JS thread keeps running, and that producers and started calls finish.
+- A detach inside a JS task takes the same steps as one from another thread while the JS thread is busy, so the model has no extra step for it. The race check runs it.
+- A submission without a lease behaves like one with a lease after an immediate detach. On the graceful path the README forbids it.
+- A cancel listener that uses the dispatcher again is only in the race check. The queue is already closed then, so the risk is a deadlock, not an order.
+
+Not covered:
+
+- An exception from `onRelease_()`. `EnvHost::releaseRuntime` only runs destructors and deleters, and an exception from a destructor ends the process.
+- `setHold`. Only tests use it. `setHold(false)` wakes the JS thread once, so a test that held several jobs must call it once for each job.
+- Plain `runAsync` jobs have no cancel listener. When they are cancelled, only their closures die, or leak if the environment ends without a detach.
+- `runSync` on the JS thread, a failing `EnvHost::attach`, real JSI values, and the threadsafe functions and environment end of PrimJS.
 
 ## Maintain
 
 1. Read the diff of the covered files since sync.
-2. Update `HostShutdown.tla` from the code. Update `native/stubs` if `EnvHost` or the Node-API calls change.
-3. Run both commands. If an edit in `CODE_DEFECTS` no longer matches, rewrite it for the new code; do not delete it.
+2. Update `HostShutdown.tla` from the code. A new lock or a new atomic step needs its own action; without one the replay fails. Update `native/stubs` and `native/engine.cpp` if the Node-API calls change.
+3. Run the check, `--self-test` and `--wide`. If an edit in `CODE_DEFECTS` no longer matches, rewrite it for the new code; do not delete it.
 4. Do not weaken a rule or a bound to get a pass. Report product defects separately.
 5. Move sync to the checked commit.

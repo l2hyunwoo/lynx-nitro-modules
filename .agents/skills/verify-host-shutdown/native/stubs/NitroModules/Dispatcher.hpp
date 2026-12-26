@@ -1,11 +1,9 @@
 // The Dispatcher interface without JSI, including the vendored cancellable extension.
 #pragma once
 #include <functional>
+#include <jsi/jsi.h>
 #include <stdexcept>
 #define NITRO_DISPATCHER_CANCELLABLE 1
-namespace facebook::jsi {
-class Runtime;
-}
 namespace margelo::nitro {
 class Dispatcher {
  public:
