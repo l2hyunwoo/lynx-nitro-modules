@@ -16,6 +16,8 @@ targets:
       - App
       - path: ../dist/main.lynx.bundle
         buildPhase: resources
+      - path: ../dist/views.lynx.bundle
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -27,11 +29,18 @@ targets:
     sources: [Tests]
     dependencies:
       - target: Example
+  ExampleUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Example
 schemes:
   Example:
     build:
       targets:
         Example: all
         ExampleTests: [test]
+        ExampleUITests: [test]
     test:
-      targets: [ExampleTests]
+      targets: [ExampleTests, ExampleUITests]

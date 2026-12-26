@@ -11,7 +11,9 @@
   "dependencies": {
     "@lynx-js/react": "0.130.1",
     "lynx-nitro-example-module": "workspace:*",
-    "lynx-nitro-modules": "workspace:*"
+    "lynx-nitro-example-view": "workspace:*",
+    "lynx-nitro-modules": "workspace:*",
+    "lynx-nitro-view": "workspace:*"
   },
   "devDependencies": {
     "@lynx-js/react-rsbuild-plugin": "0.22.9",

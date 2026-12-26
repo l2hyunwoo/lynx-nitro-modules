@@ -15,7 +15,9 @@
       "dependencies": {
         "@lynx-js/react": "0.130.1",
         "lynx-nitro-example-module": "workspace:*",
+        "lynx-nitro-example-view": "workspace:*",
         "lynx-nitro-modules": "workspace:*",
+        "lynx-nitro-view": "workspace:*",
       },
       "devDependencies": {
         "@lynx-js/react-rsbuild-plugin": "0.22.9",
@@ -27,7 +29,7 @@
     },
     "packages/lynx-nitro-modules": {
       "name": "lynx-nitro-modules",
-      "version": "0.0.0",
+      "version": "0.1.0-rc.0",
       "dependencies": {
         "nitro-core": "1.0.0-nightly.145.g8bde43445887",
       },
@@ -51,6 +53,13 @@
         "@lynx-js/types",
       ],
     },
+    "packages/lynx-nitro-view": {
+      "name": "lynx-nitro-view",
+      "version": "0.1.0-rc.0",
+      "peerDependencies": {
+        "lynx-nitro-modules": "0.1.0-rc.0",
+      },
+    },
     "templates/module": {
       "name": "lynx-nitro-example-module",
       "version": "0.0.0",
@@ -63,6 +72,42 @@
       },
       "peerDependencies": {
         "lynx-nitro-modules": "*",
+      },
+    },
+    "templates/view": {
+      "name": "lynx-nitro-example-view",
+      "version": "0.0.0",
+      "dependencies": {
+        "nitro-core": "1.0.0-nightly.145.g8bde43445887",
+      },
+      "devDependencies": {
+        "@lynx-js/react": "0.130.1",
+        "@lynx-js/types": "4.5.0",
+        "@types/react": "^18",
+        "nitrogen": "1.0.0-nightly.145.g8bde43445887",
+        "typescript": "6.0.3",
+      },
+      "peerDependencies": {
+        "lynx-nitro-modules": "*",
+        "lynx-nitro-view": "*",
+      },
+    },
+    "tests/views": {
+      "name": "lynx-nitro-view-tests",
+      "version": "0.0.0",
+      "dependencies": {
+        "@lynx-js/react": "0.130.1",
+        "lynx-nitro-modules": "workspace:*",
+        "lynx-nitro-view": "workspace:*",
+        "nitro-core": "1.0.0-nightly.145.g8bde43445887",
+      },
+      "devDependencies": {
+        "@lynx-js/react-rsbuild-plugin": "0.22.9",
+        "@lynx-js/rspeedy": "0.19.5",
+        "@lynx-js/types": "4.5.0",
+        "@types/react": "^18",
+        "nitrogen": "1.0.0-nightly.145.g8bde43445887",
+        "typescript": "6.0.3",
       },
     },
   },
@@ -517,9 +562,15 @@
 
     "lynx-nitro-example-module": ["lynx-nitro-example-module@workspace:templates/module"],
 
+    "lynx-nitro-example-view": ["lynx-nitro-example-view@workspace:templates/view"],
+
     "lynx-nitro-modules": ["lynx-nitro-modules@workspace:packages/lynx-nitro-modules"],
 
     "lynx-nitro-modules-example": ["lynx-nitro-modules-example@workspace:apps/example"],
+
+    "lynx-nitro-view": ["lynx-nitro-view@workspace:packages/lynx-nitro-view"],
+
+    "lynx-nitro-view-tests": ["lynx-nitro-view-tests@workspace:tests/views"],
 
     "markdown-it": ["markdown-it@15.2.1", "", { "dependencies": { "argparse": "^3.0.4", "entities": "^8.1.0", "linkify-it": "^6.1.2", "mdurl": "^2.1.0", "punycode.js": "^2.3.1", "uc.micro": "^3.0.0" }, "bin": { "markdown-it": "bin/markdown-it.mjs" } }, "sha512-PCYTS+RkUhupN3irJZ6xM2abuE0cBdG+Ppyxf+UTOd6t5m4zCS+iBcy2tkOSPmSxcpYRR7VvdIKP1HIf23GbrQ=="],
 

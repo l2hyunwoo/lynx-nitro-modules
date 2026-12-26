@@ -25,6 +25,8 @@ Pod::Spec.new do |s|
     "#{nitro}/cpp/src/*.cpp",
     "#{nitro}/apple/{src,swift-bridge/src}/*.cpp",
     "#{nitro}/apple/{core,utils}/*.swift",
+    # The protocols that the Swift code of views imports from this module.
+    'ios/view/*.swift',
     'ios/vendor/jsi/jsi/jsi.cpp',
     "#{simdutf}/Sources/CSimdUTF/*.cpp",
     "#{simdutf}/Sources/SimdUTF/*.swift",

@@ -19,6 +19,7 @@ module LynxNitroPods
     generated = 'nitrogen/generated'
     raise "#{name}: #{generated} is missing. Run Nitrogen first." unless File.directory?(File.join(root, generated))
 
+    has_views = File.directory?(File.join(root, generated, 'apple/c++/views'))
     spec.ios.deployment_target = DEPLOYMENT_TARGET
     spec.swift_versions = [swift_version]
     spec.source_files = sources + [
@@ -26,6 +27,7 @@ module LynxNitroPods
       "#{generated}/apple/*.{cpp,mm}",
       "#{generated}/apple/swift/**/*.swift",
       "#{generated}/apple/c++/*.cpp",
+      *("#{generated}/apple/c++/views/*.{cpp,mm}" if has_views),
     ]
     spec.private_header_files = sources.map { |source| source.sub('{hpp,cpp}', 'hpp') }.grep(/hpp/)
     spec.preserve_paths = ['nitro.json', generated]
@@ -33,12 +35,14 @@ module LynxNitroPods
     spec.resource_bundles = { "LynxNitroModule_#{name}" => ["#{generated}/hybrid-classes.json"] }
     spec.dependency 'NitroModules'
     dependencies.each { |dependency| spec.dependency dependency }
+    spec.dependency 'LynxNitroView' if has_views
 
     modules = [name] + dependencies
     header_paths = modules.flat_map { |mod| %w[cxx apple-cxx swift-bridge].map { |dir| "#{MODULES}/#{mod}/#{dir}" } }
     spec.pod_target_xcconfig = swift_module_settings.merge(
       'HEADER_SEARCH_PATHS' => quoted(
         header_paths + cxx_headers.map { |dir| "${PODS_TARGET_SRCROOT}/#{dir}" } + nitro_header_paths(PACKAGE_ROOT) +
+          (has_views ? view_header_paths(name) : []) +
           # The module's own <Module>-Swift.h comes from here: the published one is still that of the previous build.
           ['${DERIVED_FILE_DIR}', SWIFT_HEADERS]
       ),
@@ -52,6 +56,14 @@ module LynxNitroPods
     # leaves such a class out of a static library unless it is told to keep it.
     spec.user_target_xcconfig = { 'OTHER_LDFLAGS' => "$(inherited) -Wl,-u,_OBJC_CLASS_$_#{name}Autolinking" }
     spec.script_phases = [publish_headers(name, generated), publish_swift_header]
+  end
+
+  # Header directories of lynx-nitro-view. Lynx's autolinking looks for its pod in the same places.
+  def view_header_paths(name)
+    package = Pod::Config.instance.installation_root.ascend.first(6).map { |dir| dir + 'node_modules/lynx-nitro-view' }.find(&:directory?)
+    raise "#{name} has native views. Add `lynx-nitro-view` to the dependencies of the app itself." unless package
+
+    %w[cpp/include ios/include].map { |dir| (package.realpath + dir).to_s }
   end
 
   # Nitrogen leaves these module maps to SwiftPM, which generates the same ones.

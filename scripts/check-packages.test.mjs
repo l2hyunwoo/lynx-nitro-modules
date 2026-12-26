@@ -18,7 +18,8 @@ for (const good of packages) {
 
   test(`${good.name}: every file that is left out is reported`, () => {
     for (const directory of ['android/', 'ios/', 'cpp/', 'lynx.lib.json', 'LICENSE']) {
-      assert.notDeepEqual(problems({ packed: good.packed.filter((file) => !file.startsWith(directory)) }), [], directory);
+      const rest = good.packed.filter((file) => !file.startsWith(directory));
+      if (rest.length < good.packed.length) assert.notDeepEqual(problems({ packed: rest }), [], directory);
     }
     const source = good.packed.find((file) => /^cpp\/.*\.cpp$/.test(file));
     assert.deepEqual(problems({ packed: good.packed.filter((file) => file !== source) }), [`${source} is on disk but not in the tarball`]);

@@ -1,0 +1,27 @@
+{
+  "name": "lynx-nitro-view",
+  "version": "0.1.0-rc.0",
+  "description": "Show views written with Nitro's HybridView on Lynx",
+  "keywords": ["lynx", "nitro", "nitro-modules", "native-views", "ios"],
+  "homepage": "https://github.com/l2hyunwoo/lynx-nitro-modules/tree/main/packages/lynx-nitro-view#readme",
+  "bugs": "https://github.com/l2hyunwoo/lynx-nitro-modules/issues",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/l2hyunwoo/lynx-nitro-modules.git",
+    "directory": "packages/lynx-nitro-view"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "cpp",
+    "ios",
+    "*.podspec",
+    "THIRD_PARTY_NOTICES.md",
+    "lynx.lib.json"
+  ],
+  "peerDependencies": {
+    "lynx-nitro-modules": "0.1.0-rc.0"
+  }
+}

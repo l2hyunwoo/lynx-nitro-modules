@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "jsxImportSource": "@lynx-js/react",
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": { "react-native": ["../../packages/lynx-nitro-modules/lib/react-native-types.d.ts"] }
+  },
+  "include": ["specs", "app", "lynx.config.ts"]
+}

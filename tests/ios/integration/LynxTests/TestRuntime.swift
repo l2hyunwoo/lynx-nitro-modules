@@ -81,7 +81,7 @@ final class TestRuntime {
     test.waitUntil("the environments of earlier tests are released") { HostCounters.releases == HostCounters.installs + failedInstalls }
   }
 
-  private static let prepareLynx: Void = {
+  static let prepareLynx: Void = {
     let config = LynxConfig(provider: Provider())
     LynxGeneratedLibraryRegistry().setup(config) // calls LynxNitro.setup()
     LynxEnv.sharedInstance().prepareConfig(config)
