@@ -35,12 +35,13 @@ async function download(name) {
 const [name, flag] = process.argv.slice(2)
 await download(name)
 const entry = join(project, `${name}.ts`)
-writeFileSync(entry, `import * as module from '${name}'\nif (__BACKGROUND__) report((globalThis as any).useModule(module))\n`)
+// Mentioning the old API in a comment is fine.
+writeFileSync(entry, `// NitroModules.createHybridObject\nimport 'react-native-nitro-modules'\nimport * as module from '${name}'\nif (__BACKGROUND__) report((globalThis as any).useModule(module))\n`)
 const reactNative = join(project, 'react-native.js')
 writeFileSync(reactNative, 'export const Platform = {}, AppState = {}, NativeModules = {}, Appearance = {}, TurboModuleRegistry = {}\n')
 const { app } = await bundle(name, {
   entries: { app: entry },
   plugins: [pluginLynxNitro({ reactNativeModules: true })],
-  resolve: flag === '--alias-react-native' ? { alias: { 'react-native': reactNative } } : {},
+  resolve: flag === '--alias-react-native' ? { alias: { 'react-native$': reactNative } } : {},
 })
 console.log(app.background.path)

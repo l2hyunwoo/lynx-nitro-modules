@@ -22,7 +22,7 @@ test('a module that uses React Native APIs fails the build with an explanation',
   const build = node(path('rn-modules.mjs'), 'react-native-mmkv')
   assert.notEqual(build.status, 0)
   assert.match(output(build), /react-native-mmkv\/\S+ imports `react-native`, which does not exist on Lynx\./)
-  assert.match(output(build), /set `resolve\.alias\['react-native'\]`/)
+  assert.match(output(build), /set `resolve\.alias\['react-native\$'\]`/)
   assert.doesNotMatch(output(build), /at \S*missingReactNative/)
 })
 
