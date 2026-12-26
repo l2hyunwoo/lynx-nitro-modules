@@ -2,3 +2,9 @@
 .cxx/
 build/
 /prepare-sources.mjs
+.clang-format
+# The Android build does not use these.
+/vendor/patched/nitro-core/native/apple/
+/vendor/patched/node-api-jsi/src/ApiLoaders/*_win.cpp
+/vendor/jsi/jsi/JSIDynamic.*
+/vendor/jsi/jsi/jsilib-windows.cpp

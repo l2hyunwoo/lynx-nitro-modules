@@ -64,6 +64,9 @@ jobs:
       - name: JavaScript package
         if: ${{ !cancelled() && matrix.build == 'debug' }}
         run: bun run test:js && bun run test:js:host && bun run test:rspeedy
+      - name: npm packages
+        if: ${{ !cancelled() && matrix.build == 'debug' }}
+        run: bun run test:packages
       - name: Module template and example app
         if: ${{ !cancelled() && matrix.build == 'debug' }}
         run: bun run test:example
