@@ -109,7 +109,7 @@ The random rounds check that only a refused closure dies there.
 
 `pump` checks once, before a task, whether the environment can still run JS. If JS is stopped while the task runs, the next Node-API call of the task fails, and node-api-jsi crashes the process on purpose. Its `CHECK_ELSE_CRASH` ends in `__builtin_trap()`, so a release build crashes too.
 In Node, `worker.terminate()` from another thread can do this. `LNM_DELIVERY=terminate:0 bun run test:desktop --suite delivery` shows it in some runs.
-Lynx 4.3.0 cannot: it destroys the runtime in a task of its own on the JS thread, and the Node-API of PrimJS 4.3.0 has no state in which JS can no longer run (`can_call_into_js()` is always true). This comes from reading their source.
+The source of Lynx 4.3.0 and PrimJS 4.3.0 shows no way to do this in a normal session: Lynx destroys the runtime in a task of its own on the JS thread, sets no execution time limit, and its only interrupt handler never stops JS. A devtool session on V8 (`Runtime.terminateExecution`) was not checked.
 A check in `HostDispatcher` cannot close the gap, because JS can stop between any two calls inside Nitro. The fix belongs in node-api-jsi: throw instead of crash.
 The suite ends the environment only between two tasks.
 
