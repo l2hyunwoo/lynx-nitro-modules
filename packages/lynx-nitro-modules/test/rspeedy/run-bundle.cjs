@@ -1,5 +1,6 @@
 // Runs one thread's script of a Lynx bundle in Node and prints what the app passes to `report` as the last line.
-// Usage: node run-bundle.cjs <background|mainThread> <file>. With LNM_ADDON set, the background has the real native Nitro.
+// Usage: node [--require <setup file>] run-bundle.cjs <background|mainThread> <file>
+// With LNM_ADDON set, the background has the real native Nitro.
 const { readFileSync } = require('node:fs')
 
 const [thread, file] = process.argv.slice(2)
