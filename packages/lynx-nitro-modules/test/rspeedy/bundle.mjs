@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 const app = fileURLToPath(new URL('app/', import.meta.url))
 const out = fileURLToPath(new URL('../../../../build/rspeedy/', import.meta.url))
 
-export async function bundle(name, { entries, plugins = [], mode = 'production' }) {
+export async function bundle(name, { entries, plugins = [], mode = 'production', resolve = {} }) {
   const root = join(out, name)
   // rspeedy writes the script of each thread next to the bundle only in debug mode.
   process.env.DEBUG = 'rspeedy'
@@ -16,6 +16,7 @@ export async function bundle(name, { entries, plugins = [], mode = 'production' 
     cwd: app,
     rspeedyConfig: {
       mode,
+      resolve,
       source: { entry: entries },
       output: { distPath: { root }, minify: false, cleanDistPath: true },
       plugins: [pluginReactLynx(), ...plugins],

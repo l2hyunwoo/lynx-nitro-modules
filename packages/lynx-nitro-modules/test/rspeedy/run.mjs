@@ -1,9 +1,11 @@
-// Runs bundle.test.mjs with the real native Nitro runtime (the desktop addon) for the background scripts.
+// Runs the tests in this folder with the real native Nitro runtime (the desktop addon) for the background scripts.
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { buildDesktop } from '../../../../tests/desktop/scripts/build.mjs'
 
-const { status } = spawnSync(process.execPath, ['--test', fileURLToPath(new URL('bundle.test.mjs', import.meta.url))], {
+const tests = ['bundle.test.mjs', 'rn-modules.test.mjs'].map((name) => fileURLToPath(new URL(name, import.meta.url)))
+
+const { status } = spawnSync(process.execPath, ['--test', ...tests], {
   stdio: 'inherit',
   env: { ...process.env, LNM_ADDON: buildDesktop() },
 })
