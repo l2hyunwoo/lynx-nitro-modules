@@ -56,6 +56,11 @@ napi_status napi_release_threadsafe_function(napi_threadsafe_function f, napi_th
   return napi_ok;
 }
 
+// No JS engine here, so there are no microtasks to run.
+MicrotaskCheckpoint::MicrotaskCheckpoint(napi_env env) : env_(env) {}
+void MicrotaskCheckpoint::run() noexcept {}
+void MicrotaskCheckpoint::dispose() noexcept {}
+
 static void jitter(std::mt19937& rng) {
   switch (rng() % 4) {
     case 0: std::this_thread::yield(); break;

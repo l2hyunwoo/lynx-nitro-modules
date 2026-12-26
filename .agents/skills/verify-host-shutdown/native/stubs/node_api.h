@@ -3,6 +3,7 @@
 #include <cstddef>
 typedef struct napi_env__* napi_env;
 typedef struct napi_value__* napi_value;
+typedef struct napi_ref__* napi_ref;
 typedef struct napi_threadsafe_function__* napi_threadsafe_function;
 typedef enum { napi_ok, napi_generic_failure } napi_status;
 typedef enum { napi_tsfn_release, napi_tsfn_abort } napi_threadsafe_function_release_mode;

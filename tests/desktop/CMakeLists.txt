@@ -50,6 +50,7 @@ add_library(lynx_nitro_desktop MODULE
   cpp/probes-selection.cpp
   cpp/probes-two-envs.cpp
   cpp/probes-shared-env.cpp
+  cpp/probes-microtasks.cpp
   cpp/desktop-adapters.cpp
   cpp/upstream-globals.cpp
   ${STUBS_CPP} ${FIXTURE_SOURCES} ${EXTRA_SOURCES})

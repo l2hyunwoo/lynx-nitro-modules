@@ -2,6 +2,7 @@
 #include <LynxNitro/HostDispatcher.hpp>
 
 #include <cstdio>
+#include <exception>
 #include <stdexcept>
 #include <utility>
 
@@ -13,10 +14,10 @@ std::exception_ptr closedError() {
 }
 } // namespace
 
-HostDispatcher::HostDispatcher(std::function<void()> onRelease) : onRelease_(std::move(onRelease)) {}
+HostDispatcher::HostDispatcher(napi_env env, std::function<void()> onRelease) : microtasks_(env), onRelease_(std::move(onRelease)) {}
 
 std::shared_ptr<HostDispatcher> HostDispatcher::create(napi_env env, std::function<void()> onRelease) {
-  std::shared_ptr<HostDispatcher> self(new HostDispatcher(std::move(onRelease)));
+  std::shared_ptr<HostDispatcher> self(new HostDispatcher(env, std::move(onRelease)));
   napi_value name;
   if (napi_create_string_utf8(env, "lynx-nitro-dispatcher", NAPI_AUTO_LENGTH, &name) != napi_ok) {
     throw std::runtime_error("napi_create_string_utf8 failed");
@@ -60,6 +61,11 @@ void HostDispatcher::stopRequests(std::function<void()> onQuiescent) {
 
 bool HostDispatcher::isOnDispatcher() {
   return std::this_thread::get_id() == js_;
+}
+
+void HostDispatcher::leaveJS(facebook::jsi::Runtime&) noexcept {
+  // A callback that returned already ran its microtasks, so only a throwing one pays for the extra call.
+  if (std::uncaught_exceptions() > 0) microtasks_.run();
 }
 
 void HostDispatcher::runAsync(std::function<void()>&& function) {
@@ -273,6 +279,8 @@ void HostDispatcher::step() {
       }
     }
   }
+  // Nitro reports a callback error inside the job, so the job cannot tell whether a callback threw.
+  microtasks_.run();
   // A later pump observes the queue after this job's JS microtask checkpoint.
   bool draining;
   {
@@ -299,6 +307,7 @@ void HostDispatcher::release() {
     garbage.swap(cancelled_);
   }
   garbage.clear(); // Submitted during onRelease_(), so no other thread may destroy them.
+  microtasks_.dispose();
   napi_release_threadsafe_function(tsfn_, napi_tsfn_release);
 }
 
