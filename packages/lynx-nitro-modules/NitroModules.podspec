@@ -39,8 +39,8 @@ Pod::Spec.new do |s|
     ),
     'SWIFT_INCLUDE_PATHS' => LynxNitroPods.quoted(LynxNitroPods.clang_module_paths('${PODS_TARGET_SRCROOT}')),
     # node-api-jsi has no UTF-16 string constructor of its own; JSI's fallback evaluates a script.
-    'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) NITRO_JSI_HAS_FAST_UTF16=false ' \
-      'SIMDUTF_SWIFT_ENABLE_UTF8=1 SIMDUTF_SWIFT_ENABLE_UTF16=1 SIMDUTF_SWIFT_ENABLE_ASCII=1',
+    **LynxNitroPods.cxx_definitions('NITRO_JSI_HAS_FAST_UTF16=false', 'SIMDUTF_SWIFT_ENABLE_UTF8=1',
+                                    'SIMDUTF_SWIFT_ENABLE_UTF16=1', 'SIMDUTF_SWIFT_ENABLE_ASCII=1'),
     # SwiftPM traits of simdutf-swift.
     'SWIFT_ACTIVE_COMPILATION_CONDITIONS' => '$(inherited) UTF8 UTF16 ASCII'
   )

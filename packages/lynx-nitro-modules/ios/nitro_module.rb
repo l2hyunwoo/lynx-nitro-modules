@@ -44,7 +44,7 @@ module LynxNitroPods
       ),
       'SWIFT_INCLUDE_PATHS' => quoted(modules.map { |mod| "#{MODULES}/#{mod}" } + clang_module_paths(PACKAGE_ROOT)),
       'SWIFT_VERSION' => swift_version,
-      'GCC_PREPROCESSOR_DEFINITIONS' => '$(inherited) NITRO_JSI_HAS_FAST_UTF16=false',
+      **cxx_definitions('NITRO_JSI_HAS_FAST_UTF16=false'),
       'OTHER_SWIFT_FLAGS' => ([swift_module_settings['OTHER_SWIFT_FLAGS'], '-enable-upcoming-feature InternalImportsByDefault'] +
         (['NitroModules'] + dependencies).map { |mod| "-Xfrontend -clang-header-expose-module -Xfrontend #{mod}=#{mod}-Swift.h" }).join(' ')
     )

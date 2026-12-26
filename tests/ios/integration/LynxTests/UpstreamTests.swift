@@ -12,7 +12,14 @@ final class UpstreamTests: XCTestCase {
 
   private func run(_ engine: TestRuntime.Engine) throws {
     let decoder = JSONDecoder()
-    let manifest = try decoder.decode([String: [String]].self, from: Data(TestRuntime.resource("runtime-tests.json").utf8))
+    var manifest = try decoder.decode([String: [String]].self, from: Data(TestRuntime.resource("runtime-tests.json").utf8))
+    #if !DEBUG
+    // Upstream's own list of the cases that need the checks of a debug build. Some of them crash without the checks.
+    let debugOnly = try decoder.decode([String: [String: String]].self, from: Data(TestRuntime.resource("runtime-test-skips.json").utf8))
+      .filter { $0.value["release"] != nil }
+    manifest = manifest.mapValues { $0.filter { debugOnly[$0] == nil } }
+    print("upstream \(engine): \(debugOnly.count) cases need a debug build")
+    #endif
     let known = try decoder.decode([String: KnownFailure].self, from: Data(TestRuntime.resource("known-failures.json").utf8))
       .filter { $0.value.engines?.contains(engine.rawValue) ?? true }
     // A string for eval, because Lynx does not report a script that the engine cannot parse.

@@ -108,7 +108,12 @@ final class LifecycleTests: XCTestCase {
     for engine in TestRuntime.Engine.allCases {
       try autoreleasepool {
         let runtime = TestRuntime(engine, install: false)
-        runtime.run("Function('return this')().NitroModulesProxy = 7; report('ready');")
+        // A debug build of Nitro refuses to replace the property. A release build sets it.
+        runtime.run("""
+          Object.defineProperty(Function('return this')(), 'NitroModulesProxy',
+            { get: function () { return 7; }, set: function () { throw new TypeError('it is taken'); } });
+          report('ready');
+          """)
         XCTAssertEqual(try runtime.next() as? String, "ready")
         LynxNitro.install(on: runtime.lynx!)
         waitUntil("the error is reported (\(engine))") { !runtime.errorMessages.isEmpty }
