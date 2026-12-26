@@ -14,10 +14,16 @@ std::exception_ptr closedError() {
 }
 } // namespace
 
-HostDispatcher::HostDispatcher(napi_env env, std::function<void()> onRelease) : microtasks_(env), onRelease_(std::move(onRelease)) {}
+HostDispatcher::HostDispatcher(napi_env env, std::function<void()> onRelease, TaskPoster post)
+    : env_(env), post_(std::move(post)), microtasks_(env), onRelease_(std::move(onRelease)) {}
+
+std::shared_ptr<HostDispatcher> HostDispatcher::create(napi_env env, std::function<void()> onRelease, TaskPoster post) {
+  if (!post) return create(env, std::move(onRelease));
+  return std::shared_ptr<HostDispatcher>(new HostDispatcher(env, std::move(onRelease), std::move(post)));
+}
 
 std::shared_ptr<HostDispatcher> HostDispatcher::create(napi_env env, std::function<void()> onRelease) {
-  std::shared_ptr<HostDispatcher> self(new HostDispatcher(env, std::move(onRelease)));
+  std::shared_ptr<HostDispatcher> self(new HostDispatcher(env, std::move(onRelease), nullptr));
   napi_value name;
   if (napi_create_string_utf8(env, "lynx-nitro-dispatcher", NAPI_AUTO_LENGTH, &name) != napi_ok) {
     throw std::runtime_error("napi_create_string_utf8 failed");
@@ -228,27 +234,46 @@ void HostDispatcher::setHold(bool hold) {
 }
 
 void HostDispatcher::wake() {
+  if (post_) {
+    // A turn owns the dispatcher, so it may run after the env and its EnvHost ended.
+    if (!released()) post_([self = shared_from_this()] { self->postedTurn(); });
+    return;
+  }
   // release() sets released_ under this lock before it releases the threadsafe function, so no call can reach a
   // released one. A pump queued earlier may run release() before close() gets here.
   std::lock_guard lock(mutex_);
   if (!released_) napi_call_threadsafe_function(tsfn_, nullptr, napi_tsfn_nonblocking);
 }
 
+void HostDispatcher::postedTurn() {
+  napi_handle_scope scope;
+  if (released()) return; // the env may be gone
+  if (napi_open_handle_scope(env_, &scope) != napi_ok) {
+    abandon();
+    return;
+  }
+  turn();
+  napi_close_handle_scope(env_, scope);
+}
+
 void HostDispatcher::pump(napi_env env, napi_value, void* context, void*) {
   if (env == nullptr) return; // threadsafe function torn down with its env
-  auto& self = *static_cast<std::shared_ptr<HostDispatcher>*>(context);
+  (*static_cast<std::shared_ptr<HostDispatcher>*>(context))->turn();
+}
+
+void HostDispatcher::turn() {
   // A terminating env (e.g. worker.terminate()) still drains threadsafe functions before its cleanup hooks, but
   // can no longer enter JS. napi_strict_equals runs no JS yet fails then, so queued work is abandoned.
   napi_value undefinedValue;
   bool same = false;
-  if (napi_get_undefined(env, &undefinedValue) != napi_ok || napi_strict_equals(env, undefinedValue, undefinedValue, &same) != napi_ok) {
-    self->abandon();
+  if (napi_get_undefined(env_, &undefinedValue) != napi_ok || napi_strict_equals(env_, undefinedValue, undefinedValue, &same) != napi_ok) {
+    abandon();
     return;
   }
-  self->step();
+  step();
 }
 
-// One job per threadsafe-function call, so Node runs its microtask checkpoint between jobs.
+// One job per turn, so Node runs its microtask checkpoint between jobs.
 void HostDispatcher::step() {
   Job job;
   std::function<void()> onQuiescent;
@@ -320,7 +345,7 @@ void HostDispatcher::release() {
   }
   garbage.clear(); // Submitted during onRelease_(), so no other thread may destroy them.
   microtasks_.dispose();
-  napi_release_threadsafe_function(tsfn_, napi_tsfn_release);
+  if (tsfn_) napi_release_threadsafe_function(tsfn_, napi_tsfn_release);
 }
 
 } // namespace lynxnitro
