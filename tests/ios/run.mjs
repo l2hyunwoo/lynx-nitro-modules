@@ -2,10 +2,11 @@
 // Usage: node tests/ios/run.mjs [--suite probe|static|dynamic]... [--no-adapter] [--device "iPhone 17 Pro"]
 // --no-adapter is the probe's negative control; it runs only the probe.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { updatePatchedSources } from '../../scripts/patches.mjs';
+import { updatePatchedSources, updateTree } from '../../scripts/patches.mjs';
 
 const root = new URL('../../', import.meta.url).pathname;
 const { values } = parseArgs({
@@ -48,6 +49,26 @@ function probe() {
   return test(dir, 'LynxNitroProbe', values['no-adapter'] ? 'no-adapter' : 'adapter', [], values['no-adapter'] ? { TEST_RUNNER_LNM_JSC_ADAPTER: '0' } : {});
 }
 
+// Installs Nitro's test modules as an app would have them: the upstream copy with an iOS implementation and a podspec.
+function installTestModules(nodeModules) {
+  for (const name of ['nitro-test', 'nitro-test-external']) {
+    const fresh = mkdtempSync(join(tmpdir(), 'lnm-module-'));
+    cpSync(join(root, 'tests/upstream', name), fresh, { recursive: true });
+    cpSync(join(root, 'tests/ios/fixtures', name), fresh, { recursive: true });
+    updateTree(fresh, join(nodeModules, name));
+    rmSync(fresh, { recursive: true });
+  }
+}
+
+// Lynx's CocoaPods plugin for library autolinking, without installing it for the user.
+function lynxLibraryPlugin() {
+  const version = '4.3.0';
+  const gems = join(root, 'build/ios/gems');
+  const plugin = join(gems, `gems/cocoapods-lynx-library-${version}`);
+  if (!existsSync(plugin)) run(root, 'gem', ['install', '--no-document', '--ignore-dependencies', '--install-dir', gems, 'cocoapods-lynx-library', '-v', version]);
+  return plugin;
+}
+
 // The pods in an app that links them as `linkage`. Each linkage keeps its own project, so builds stay incremental.
 function integration(linkage) {
   const source = join(root, 'tests/ios/integration');
@@ -55,8 +76,9 @@ function integration(linkage) {
   mkdirSync(dir, { recursive: true });
   run(root, 'node', ['packages/lynx-nitro-modules/ios/stage-sources.mjs']);
   run(source, 'xcodegen', ['generate', '--quiet', '--spec', 'project.yml', '--project', dir]);
+  installTestModules(join(dir, 'node_modules'));
   const podfile = join(source, 'Podfile');
-  writeFileSync(join(dir, 'Podfile'), `ENV['LNM_LINKAGE'] = '${linkage}'\nENV['LNM_ROOT'] = '${root}'\ninstance_eval(File.read('${podfile}'), '${podfile}')\n`);
+  writeFileSync(join(dir, 'Podfile'), `ENV['LNM_LINKAGE'] = '${linkage}'\nENV['LNM_PACKAGE'] = '${join(root, 'packages/lynx-nitro-modules')}'\nENV['LNM_LYNX_LIBRARY'] = '${lynxLibraryPlugin()}'\ninstance_eval(File.read('${podfile}'), '${podfile}')\n`);
   run(dir, 'pod', ['install', '--silent']);
   return test(dir, 'Integration', linkage, ['-derivedDataPath', join(dir, 'derived')]);
 }

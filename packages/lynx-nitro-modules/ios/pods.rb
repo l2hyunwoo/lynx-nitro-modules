@@ -5,6 +5,16 @@ module LynxNitroPods
 
   module_function
 
+  # An app calls this in `post_install` of its Podfile. It compiles Lynx with RTTI: without it, Lynx brings incomplete
+  # type information for std::exception, which a static link uses for the whole app. Nitro then cannot catch errors of
+  # the C++ library, and JS gets them without their message.
+  def post_install(installer)
+    installer.generated_projects.flat_map(&:targets).flat_map(&:build_phases).flat_map(&:files).each do |file|
+      flags = file.settings && file.settings['COMPILER_FLAGS']
+      file.settings['COMPILER_FLAGS'] = flags.gsub('-fno-rtti', '-frtti') if flags.is_a?(String)
+    end
+  end
+
   def quoted(paths)
     (['$(inherited)'] + paths.map { |path| "\"#{path}\"" }).join(' ')
   end

@@ -7,6 +7,7 @@ final class LifecycleTests: XCTestCase {
   private var installs = 0, releases = 0, leaks = 0
 
   override func setUp() {
+    TestRuntime.waitForReleases(self)
     (installs, releases, leaks) = (HostCounters.installs, HostCounters.releases, HostCounters.leaks)
   }
 
@@ -100,5 +101,36 @@ final class LifecycleTests: XCTestCase {
       withExtendedLifetime(view) {}
     }
     assertReleased(1)
+  }
+
+  /// Nitro does not replace a global that exists already.
+  func testFailedInstallationIsReported() throws {
+    for engine in TestRuntime.Engine.allCases {
+      try autoreleasepool {
+        let runtime = TestRuntime(engine, install: false)
+        runtime.run("Function('return this')().NitroModulesProxy = 7; report('ready');")
+        XCTAssertEqual(try runtime.next() as? String, "ready")
+        LynxNitro.install(on: runtime.lynx!)
+        waitUntil("the error is reported (\(engine))") { !runtime.errorMessages.isEmpty }
+        let message = runtime.errorMessages.joined()
+        XCTAssert(message.contains("LynxNitro could not install Nitro: ") && !message.contains("unknown error"), message)
+        XCTAssertEqual(try runtime.evaluate("NitroModulesProxy") as? Int, 7)
+        TestRuntime.failedInstalls += 1
+        runtime.close()
+      }
+    }
+    try testScriptUsesNitroOnEachEngine()
+  }
+
+  /// JSC needs JscNodeApiAdapter for this.
+  func testErrorMessageKeepsNul() throws {
+    for engine in TestRuntime.Engine.allCases {
+      let runtime = TestRuntime(engine)
+      let message = try runtime.evaluate("""
+        (function () { try { NitroModulesProxy.getHybridClass('a\\u0000bcd'); } catch (error) { return error.message; } })()
+        """) as? String
+      XCTAssert(message?.contains("a\0bcd") == true, "\(engine): \(message ?? "no error")")
+      runtime.close()
+    }
   }
 }
