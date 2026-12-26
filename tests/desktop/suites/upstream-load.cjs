@@ -22,27 +22,34 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)))]).finally(() => clearTimeout(timer));
 }
 
-// Hermes finalizes objects inside gc(). Node finalizes them in the next immediate phase, and it can run many dispatched
-// jobs before that phase, so jobs wait for it.
-function finalizeBeforeNextJob(addon) {
+// Hermes finalizes objects inside gc(). Node finalizes them in the next immediate phase, and the bundle can continue
+// before that phase in two ways, so both wait for it: jobs that are already dispatched, and native promises that settled
+// before they reached JS, which Nitro passes to Promise.resolve() without a job.
+function finalizeBeforeContinuing(addon) {
   const collect = globalThis.gc;
-  let held = false;
+  const resolve = Promise.resolve;
+  let finalized = null;
   globalThis.gc = () => {
     collect();
-    if (held) return;
-    held = true;
+    if (finalized) return;
     addon.holdJobs(true);
-    setImmediate(() => {
-      held = false;
-      addon.holdJobs(false);
+    finalized = new Promise((done) => {
+      setImmediate(() => {
+        finalized = null;
+        addon.holdJobs(false);
+        done();
+      });
     });
+  };
+  Promise.resolve = function (value) {
+    return finalized && !(value instanceof Promise) ? finalized.then(() => value) : resolve.call(this, value);
   };
 }
 
 async function runFile() {
   const addon = require(process.env.LNM_ADDON);
   addon.installUpstreamGlobals();
-  finalizeBeforeNextJob(addon);
+  finalizeBeforeContinuing(addon);
   const results = {};
   try {
     loadBundle();
@@ -65,17 +72,47 @@ async function runFile() {
   addon.detach('task');
 }
 
-// `nm -m -u`: every undefined symbol must come from libSystem, libc++ or the Node executable (bundle loader).
-function strictLink(addonPath, allowed) {
-  const lines = execFileSync('nm', ['-m', '-u', addonPath], { encoding: 'utf8' }).trim().split('\n');
-  const providers = {};
-  const offenders = [];
-  for (const line of lines) {
+// These tools must not load the sanitizer that is preloaded into this process.
+const tool = (name, ...args) => execFileSync(name, args, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, LD_PRELOAD: '' } });
+const nm = (...args) => tool('nm', ...args).trim().split('\n');
+
+// Every undefined symbol must come from a system library or the Node executable (bundle loader).
+function macImports(addonPath) {
+  return nm('-m', '-u', addonPath).map((line) => {
     const provider = /\(from ([^)]+)\)/.exec(line)?.[1] ?? (line.includes('dynamically looked up') ? 'dynamic_lookup' : 'unknown');
-    providers[provider] = (providers[provider] ?? 0) + 1;
-    if (!allowed.includes(provider)) offenders.push(line.trim());
-  }
-  return { imported: lines.length, providers, offenders };
+    return { symbol: line.trim(), provider };
+  });
+}
+
+// ELF does not record which library a symbol comes from, so this searches in the order of the loader: executable first.
+function linuxImports(addonPath) {
+  const defined = (file) => nm('-D', '--defined-only', file).map((line) => line.split(' ').at(-1));
+  const names = (symbols) => new Set(symbols.map((symbol) => symbol.replace(/@.*/, '')));
+  const libraries = [...tool('ldd', addonPath).matchAll(/^\s*(?:\S+ => )?(\/\S+) \(/gm)].map((m) => m[1]);
+  if (process.env.LD_PRELOAD) libraries.push(process.env.LD_PRELOAD); // the sanitizer runtime
+  const providers = [
+    // The executable holds copies of glibc's variables, such as stderr, under glibc's versions.
+    { name: 'executable', symbols: names(defined(process.execPath).filter((symbol) => !symbol.includes('@GLIBC'))) },
+    ...libraries.map((file) => ({ name: path.basename(file).replace(/(-x86[_-]64|-aarch64)?\.so.*/, ''), symbols: names(defined(file)) })),
+  ];
+  // Weak symbols may stay undefined.
+  return nm('-D', '--undefined-only', addonPath).filter((line) => !/^\s*w /.test(line)).map((line) => {
+    const symbol = line.trim().split(' ').at(-1).replace(/@.*/, '');
+    return { symbol, provider: providers.find((p) => p.symbols.has(symbol))?.name ?? 'unknown' };
+  });
+}
+
+function strictLink(addonPath, build) {
+  const mac = process.platform === 'darwin';
+  const system = mac ? ['libSystem', 'libc++'] : ['libc', 'libm', 'libgcc_s', 'ld-linux'];
+  const sanitizer = mac ? `libclang_rt.${build}_osx_dynamic` : `libclang_rt.${build}`;
+  const allowed = [...system, 'executable', ...(build === 'debug' ? [] : [sanitizer])];
+  const imports = (mac ? macImports : linuxImports)(addonPath);
+  const providers = {};
+  for (const { provider } of imports) providers[provider] = (providers[provider] ?? 0) + 1;
+  // Only Node-API may come from Node itself: the addon must not pick up the C++ library inside Node.
+  const allowedImport = ({ symbol, provider }) => allowed.includes(provider) && (mac || provider !== 'executable' || /^(napi|node_api)_/.test(symbol));
+  return { imported: imports.length, providers, offenders: imports.filter((i) => !allowedImport(i)).map((i) => `${i.symbol} (${i.provider})`) };
 }
 
 async function main() {
@@ -87,9 +124,7 @@ async function main() {
   const observed = {};
 
   check('strict link', () => {
-    // An asan build also imports from the sanitizer runtime it was linked against.
-    const allowed = ['libSystem', 'libc++', 'executable', ...(addon.buildProbe === 'asan' ? ['libclang_rt.asan_osx_dynamic'] : [])];
-    observed.link = strictLink(process.env.LNM_ADDON, allowed);
+    observed.link = strictLink(process.env.LNM_ADDON, addon.buildProbe);
     assert.deepEqual(observed.link.offenders, []);
   });
   check('TestObjectCpp roundtrip', () => {

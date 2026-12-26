@@ -17,12 +17,12 @@ using namespace facebook;
 struct Result {
   std::mutex mutex;
   std::atomic<bool> done{false};
-  double t0 = 0, detachReturned = 0, jobStarted = 0, jobEnded = 0;
+  std::atomic<double> t0{0}, detachReturned{0}, jobStarted{0}, jobEnded{0};
   std::vector<std::pair<std::string, double>> rejects; // (label, steady ms)
   std::string rejectMessage;
   int resolves = 0, trackersDestroyed = 0, trackersOffJs = 0, trackersAfterRelease = 0;
   double lastTrackerDestroyed = 0;
-  bool syncResult = false;
+  std::atomic<bool> syncResult{false};
   // The native side keeps every awaitable it created, so only a cancel notice can settle them.
   std::vector<Promise<int>> held;
 };

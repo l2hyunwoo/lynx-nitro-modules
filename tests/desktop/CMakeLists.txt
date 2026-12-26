@@ -10,10 +10,17 @@ set(JSI_ROOT ${REPO}/third_party/jsi CACHE PATH "JSI headers and jsi.cpp")
 set(NODE_API_HEADERS ${REPO}/third_party/node-api-jsi/node-api)
 set(STUBS_CPP "" CACHE FILEPATH "Generated desktop stubs")
 set(NODE_EXECUTABLE "" CACHE FILEPATH "Node executable used as the bundle loader")
-option(ASAN "Build with AddressSanitizer" OFF)
-if(ASAN)
-  add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
-  add_link_options(-fsanitize=address)
+set(SANITIZER "" CACHE STRING "Sanitizer to build with: address or thread")
+if(SANITIZER)
+  add_compile_options(-fsanitize=${SANITIZER} -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=${SANITIZER})
+endif()
+if(NOT APPLE)
+  # The library runs on libc++ on Android and iOS.
+  add_compile_options(-stdlib=libc++)
+  if(SANITIZER)
+    add_link_options(-shared-libsan)
+  endif()
 endif()
 
 include(${REPO}/packages/lynx-nitro-modules/cpp/CMakeLists.txt)
@@ -21,13 +28,17 @@ include(${REPO}/packages/lynx-nitro-modules/cpp/CMakeLists.txt)
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
   target_compile_definitions(lynx_nitro_core PUBLIC DEBUG=1)
 endif()
-# The desktop build reuses Nitro's Apple logger and thread helpers (macOS).
-target_sources(lynx_nitro_core PRIVATE
-  ${PATCHED}/nitro-core/native/apple/src/NitroLogger.cpp
-  ${PATCHED}/nitro-core/native/apple/src/ThreadUtils.cpp
-  ${PATCHED}/nitro-core/native/apple/src/UIThreadDispatcher.cpp)
-target_include_directories(lynx_nitro_core PUBLIC ${PATCHED}/nitro-core/native/apple/include)
-target_compile_options(lynx_nitro_core PRIVATE -fblocks)
+if(APPLE)
+  # The macOS build reuses Nitro's Apple logger and thread helpers.
+  target_sources(lynx_nitro_core PRIVATE
+    ${PATCHED}/nitro-core/native/apple/src/NitroLogger.cpp
+    ${PATCHED}/nitro-core/native/apple/src/ThreadUtils.cpp
+    ${PATCHED}/nitro-core/native/apple/src/UIThreadDispatcher.cpp)
+  target_include_directories(lynx_nitro_core PUBLIC ${PATCHED}/nitro-core/native/apple/include)
+  target_compile_options(lynx_nitro_core PRIVATE -fblocks)
+else()
+  target_sources(lynx_nitro_core PRIVATE ${CMAKE_CURRENT_LIST_DIR}/cpp/nitro-platform-linux.cpp)
+endif()
 
 set(UP ${REPO}/tests/upstream)
 set(FIXTURE_SOURCES
@@ -64,5 +75,12 @@ target_include_directories(lynx_nitro_desktop PRIVATE
   ${UP}/nitro-test-external/cpp ${UP}/nitro-test-external/nitrogen/generated/shared/c++/include)
 target_link_libraries(lynx_nitro_desktop PRIVATE lynx_nitro_core)
 set_target_properties(lynx_nitro_desktop PROPERTIES PREFIX "" SUFFIX ".node")
-# Strict link: unresolved symbols fail the link instead of being looked up at load time.
-target_link_options(lynx_nitro_desktop PRIVATE -undefined error -bundle_loader ${NODE_EXECUTABLE})
+if(APPLE)
+  # Strict link: unresolved symbols fail the link instead of being looked up at load time.
+  target_link_options(lynx_nitro_desktop PRIVATE -undefined error -bundle_loader ${NODE_EXECUTABLE})
+else()
+  # Node exports its own C++ library, and ELF would prefer it over the addon's. So the addon contains libc++ and binds
+  # its symbols to itself. Undefined symbols cannot fail this link; the upstream-load suite checks them instead.
+  target_link_options(lynx_nitro_desktop PRIVATE -nostdlib++ -Wl,-Bsymbolic-functions -Wl,--exclude-libs,ALL)
+  target_link_libraries(lynx_nitro_desktop PRIVATE -Wl,-Bstatic c++ c++abi -Wl,-Bdynamic)
+endif()

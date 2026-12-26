@@ -157,8 +157,8 @@ ExportRegistrar r3("holderCounts", holderCounts);
 } // namespace
 } // namespace lynxnitro::desktop
 
-#if !(defined(__has_feature) && __has_feature(address_sanitizer))
-// Deletes inside this addon (including node-api-jsi's finalizers) come here; ASan builds keep its own allocator.
+#if !(defined(__has_feature) && (__has_feature(address_sanitizer) || __has_feature(thread_sanitizer)))
+// Deletes inside this addon (including node-api-jsi's finalizers) come here; sanitizer builds keep their own allocator.
 void operator delete(void* pointer) noexcept {
   lynxnitro::desktop::untrack(pointer);
   std::free(pointer);

@@ -1,10 +1,10 @@
 // Desktop test runner. Every suite runs in a fresh Node process under the supervisor.
-// Usage: node tests/desktop/scripts/run.mjs (--suite <name>)... | --selection full  [--build=debug|asan|release] [--jsi=...] [--disable-patch=...]...
+// Usage: node tests/desktop/scripts/run.mjs (--suite <name>)... | --selection full  [--build=debug|asan|tsan|release] [--jsi=...] [--disable-patch=...]...
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { writeFileSync } from 'node:fs';
-import { buildDesktop, variantName } from './build.mjs';
+import { buildDesktop, cxx, variantName } from './build.mjs';
 import { buildTable } from './fixture-table.mjs';
 import { supervise } from './supervisor.mjs';
 
@@ -27,14 +27,24 @@ export const SUITES = {
   'two-envs': { budget_s: 60 },
   microtasks: { budget_s: 60 },
   'engine-checks': { budget_s: 60 },
-  // Holder frees are counted by the addon's operator delete, which ASan builds leave to the sanitizer.
+  // Holder frees are counted by the addon's operator delete, which sanitizer builds leave to the sanitizer.
   'finalizer-alloc': { budget_s: 60, node_args: ['--expose-gc'], builds: ['debug'] },
 };
 
-function asanEnv() {
-  const runtime = execFileSync('clang', ['-print-file-name=libclang_rt.asan_osx_dynamic.dylib'], { encoding: 'utf8' }).trim();
-  // Node itself is not instrumented, so the runtime is preloaded; leak detection is unsupported here.
-  return { DYLD_INSERT_LIBRARIES: runtime, ASAN_OPTIONS: 'detect_leaks=0:halt_on_error=1' };
+// Node itself is not instrumented, so the sanitizer runtime is preloaded.
+function sanitizerEnv(build) {
+  if (build !== 'asan' && build !== 'tsan') return {};
+  const mac = process.platform === 'darwin';
+  const arch = { arm64: 'aarch64', x64: 'x86_64' }[process.arch];
+  const library = mac ? `libclang_rt.${build}_osx_dynamic.dylib` : `libclang_rt.${build}-${arch}.so`;
+  const runtime = execFileSync(cxx, [`-print-file-name=${library}`], { encoding: 'utf8' }).trim();
+  return {
+    [mac ? 'DYLD_INSERT_LIBRARIES' : 'LD_PRELOAD']: runtime,
+    // Node keeps memory until it exits, so leak detection would only report Node.
+    ASAN_OPTIONS: 'detect_leaks=0:halt_on_error=1',
+    // The supervisor judges the reports, so they do not change the exit code.
+    TSAN_OPTIONS: `exitcode=0:suppressions=${join(root, 'tests/desktop/tsan-suppressions.txt')}`,
+  };
 }
 
 async function main() {
@@ -70,7 +80,7 @@ async function main() {
       deadline_s: suite.budget_s,
       command: process.execPath,
       args: [...(suite.node_args ?? []), join(root, 'tests/desktop/suites', `${name}.cjs`)],
-      env: { LNM_ADDON: addon, LNM_FIXTURE_TABLE: tablePath, ...(options.build === 'asan' ? asanEnv() : {}) },
+      env: { LNM_ADDON: addon, LNM_FIXTURE_TABLE: tablePath, ...sanitizerEnv(options.build) },
       dir,
     });
     if (!passed) failures++;

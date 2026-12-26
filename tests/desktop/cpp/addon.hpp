@@ -1,6 +1,7 @@
 #pragma once
 
 #include <LynxNitro/EnvHost.hpp>
+#include <dlfcn.h>
 #include <node_api.h>
 
 #include <mutex>
@@ -8,6 +9,11 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#ifndef RTLD_MAIN_ONLY
+// On Linux the default search starts at the executable, and Node loads addons outside of it.
+#define RTLD_MAIN_ONLY RTLD_DEFAULT
+#endif
 
 namespace lynxnitro::desktop {
 

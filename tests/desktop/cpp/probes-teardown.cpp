@@ -21,7 +21,7 @@ double nowMs() {
 struct Scenario {
   std::mutex mutex;
   std::atomic<bool> done{false};
-  double t0 = 0, detachReturned = 0, w0Started = 0, w0Ended = 0, w0WokeAt = 0, lateSyncErrorMs = -1;
+  std::atomic<double> t0{0}, detachReturned{0}, w0Started{0}, w0Ended{0}, w0WokeAt{0}, lateSyncErrorMs{-1};
   std::string w0Outcome;
   std::vector<std::pair<std::string, double>> waiters; // outcome, steady ms
   bool releasedBeforeReturn = false;
@@ -29,15 +29,22 @@ struct Scenario {
   bool releasedInMethod = true, syncThrewInMethod = false, callbackRan = false;
   double methodSyncErrorMs = -1;
   // Forced termination.
-  double awaitableRejectedAt = 0, waiterErrorAt = 0;
+  std::atomic<double> awaitableRejectedAt{0};
   std::string awaitableError;
   std::vector<margelo::nitro::Promise<int>> held;
+  std::mutex threadsMutex;
   std::vector<std::thread> threads;
+
+  template <typename F>
+  void start(F&& body) {
+    std::lock_guard lock(threadsMutex);
+    threads.emplace_back(std::forward<F>(body));
+  }
 };
 Scenario* current = nullptr;
 
 void addWaiter(Scenario* s, std::shared_ptr<HostDispatcher> dispatcher) {
-  s->threads.emplace_back([s, dispatcher] {
+  s->start([s, dispatcher] {
     std::string outcome = "result";
     try {
       dispatcher->runSync([] {});
@@ -134,20 +141,24 @@ napi_value teardownStart(napi_env env, napi_callback_info info) {
 
   if (name == "other-thread") {
     // W0's 2 s task runs on the JS thread; W1-W3 wait in the queue; a native thread starts the detach.
-    s->threads.emplace_back([s, dispatcher] {
+    s->start([s, dispatcher] {
+      std::string outcome = "result";
       try {
         dispatcher->runSync([s] {
           s->w0Started = nowMs();
           std::this_thread::sleep_for(2s);
           s->w0Ended = nowMs();
         });
-        s->w0Outcome = "result";
       } catch (const std::exception& error) {
-        s->w0Outcome = std::string("error: ") + error.what();
+        outcome = std::string("error: ") + error.what();
+      }
+      {
+        std::lock_guard lock(s->mutex);
+        s->w0Outcome = outcome;
       }
       s->w0WokeAt = nowMs();
     });
-    s->threads.emplace_back([s, &host, dispatcher] {
+    s->start([s, &host, dispatcher] {
       while (s->w0Started == 0) std::this_thread::yield();
       for (int i = 0; i < 3; i++) addWaiter(s, dispatcher);
       waitPending(*dispatcher, 3);
@@ -175,7 +186,7 @@ napi_value teardownStart(napi_env env, napi_callback_info info) {
   } else if (name == "forced") {
     // The worker's JS thread will spin forever; a runSync waiter and an awaitable held natively stay queued.
     addWaiter(s, dispatcher);
-    s->threads.emplace_back([s, dispatcher] {
+    s->start([s, dispatcher] {
       auto promise = dispatcher->runAsyncAwaitable([] { return 1; });
       promise.addOnRejectedListener([s](const std::exception_ptr& error) {
         try {
