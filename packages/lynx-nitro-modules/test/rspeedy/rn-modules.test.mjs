@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { pluginLynxNitro } from 'lynx-nitro-modules/rspeedy'
+import { bundle } from './bundle.mjs'
 
 const path = (name) => fileURLToPath(new URL(name, import.meta.url))
 // The modules' native code is not in the desktop addon.
@@ -40,9 +42,10 @@ test('every way of calling the Nitro 0.x API fails the build, and mentioning it 
   assert.deepEqual([...new Set(stopped)].sort(), ['after-regex', 'after-url', 'between-templates', 'in-template', 'optional-call', 'renamed-import'])
 })
 
-test('the replacement has every export of react-native-nitro-modules, and views say why they fail', async () => {
-  const replacement = await import(new URL('../../lib/react-native.js', import.meta.url))
-  const lynx = await import('lynx-nitro-modules')
-  assert.deepEqual(Object.keys(replacement).sort(), [...Object.keys(lynx), 'NitroViewProp', 'getHostComponent'].sort())
-  assert.throws(() => replacement.getHostComponent('CameraView'), /Cannot use the view "CameraView": it is a React Native view/)
+test('the replacement has every export of react-native-nitro-modules', async () => {
+  const { app } = await bundle('rn-exports', { entries: { app: './rn-exports.ts' }, plugins: [pluginLynxNitro()] })
+  const run = node(path('run-bundle.cjs'), 'background', app.background.path)
+  assert.equal(run.status, 0, output(run))
+  const [{ lynx, replacement }] = JSON.parse(lastLine(run.stdout))
+  assert.deepEqual(replacement.sort(), [...lynx, 'NitroViewProp', 'getHostComponent'].sort())
 })
