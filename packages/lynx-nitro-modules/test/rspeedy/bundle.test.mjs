@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { pluginLynxNitro } from 'lynx-nitro-modules/rspeedy'
@@ -7,6 +8,7 @@ import { bundle } from './bundle.mjs'
 
 const runner = fileURLToPath(new URL('run-bundle.cjs', import.meta.url))
 const entries = { background: './background.tsx', 'both-threads': './both-threads.tsx' }
+const nitroVersion = createRequire(import.meta.url)('nitro-core/package.json').version
 
 function run(thread, file, { native = false } = {}) {
   const { LNM_ADDON, ...env } = process.env
@@ -26,7 +28,10 @@ const calls = {
   error: 'Promise throws :)',
 }
 
-const withPlugin = await bundle('with-plugin', { entries, plugins: [pluginLynxNitro()] })
+const withPlugin = await bundle('with-plugin', {
+  entries: { ...entries, 'script-scope': './script-scope.tsx' },
+  plugins: [pluginLynxNitro()],
+})
 const withoutPlugin = await bundle('without-plugin', { entries })
 const development = await bundle('development', { entries, plugins: [pluginLynxNitro()], mode: 'development' })
 
@@ -60,6 +65,14 @@ test('with the plugin, the main thread can import Nitro and gets the setup error
     assert.equal(reports[0].className, 'TestObjectCpp')
     assert.match(reports[0].create, /^Cannot use test\.TestObjectCpp: Nitro is not installed/)
   }
+})
+
+test('with the plugin, the main-thread script does not define NitroModulesProxy as a global', () => {
+  const { path, source } = withPlugin['script-scope'].mainThread
+  assert.ok(/^var (Native)?NitroModulesProxy = /m.test(source), 'the module is not at the top level of the script')
+  const { status, stderr, reports } = run('mainThread', path)
+  assert.equal(status, 0, stderr)
+  assert.deepEqual(reports, [{ types: ['object', 'function'], version: nitroVersion }])
 })
 
 test('without the plugin, the main thread cannot start', () => {
