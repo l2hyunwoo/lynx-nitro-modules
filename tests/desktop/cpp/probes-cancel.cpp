@@ -104,12 +104,16 @@ napi_value cancelStart(napi_env env, napi_callback_info info) {
     });
   } else if (name == "after-close") {
     auto tracker = std::make_shared<Tracker>(host);
-    threads.emplace_back([&host, dispatcher, tracker]() mutable {
+    // The closure must hold the last reference, so that its death is the one the tracker records.
+    threads.emplace_back([&host, dispatcher, tracker = std::move(tracker)]() mutable {
       detachFrom(host);
-      // The closure must hold the last reference, or this thread could destroy the tracker after the JS thread.
       watch(dispatcher->runAsyncAwaitable([tracker = std::move(tracker)]() { return 1; }), "after-close");
       result->done = true;
     });
+    // Keep the JS thread here until the work is submitted. Otherwise it could release the runtime first, and then
+    // the closure is allowed to die on the submitting thread.
+    threads.back().join();
+    threads.pop_back();
   } else if (name == "combined") {
     // W0's 2 s runSync task is queued first and will be running when detach starts.
     threads.emplace_back([dispatcher] {
