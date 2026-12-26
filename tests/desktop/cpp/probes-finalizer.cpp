@@ -83,7 +83,12 @@ class Buffer final : public jsi::MutableBuffer {
  private:
   uint8_t bytes_[16] = {};
 };
-class State final : public jsi::NativeState {};
+std::atomic<long> statesCreated, statesDestroyed;
+class State final : public jsi::NativeState {
+ public:
+  State() { ++statesCreated; }
+  ~State() override { ++statesDestroyed; }
+};
 
 // holderScenario(kind, n): one allocation pattern per call, on the JS thread. JS drops the objects and runs GC.
 napi_value holderScenario(napi_env env, napi_callback_info info) {
@@ -124,6 +129,7 @@ napi_value holderTrack(napi_env env, napi_callback_info info) {
   }
   for (auto& c : created) c = 0;
   for (auto& f : freed) f = 0;
+  statesCreated = statesDestroyed = 0;
   tracking = on;
   return undefined(env);
 }
@@ -139,6 +145,8 @@ napi_value holderCounts(napi_env env, napi_callback_info) {
     napi_set_named_property(env, item, "freed", number(env, freed[site]));
     napi_set_named_property(env, out, names[site], item);
   }
+  napi_set_named_property(env, out, "statesCreated", number(env, statesCreated));
+  napi_set_named_property(env, out, "statesDestroyed", number(env, statesDestroyed));
   return out;
 }
 

@@ -1,5 +1,5 @@
 // Desktop test runner. Every suite runs in a fresh Node process under the supervisor.
-// Usage: node tests/desktop/scripts/run.mjs (--suite <name>)... | --selection full  [--build=debug|asan] [--jsi=...] [--disable-patch=...]...
+// Usage: node tests/desktop/scripts/run.mjs (--suite <name>)... | --selection full  [--build=debug|asan|release] [--jsi=...] [--disable-patch=...]...
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -26,6 +26,7 @@ export const SUITES = {
   'api-selection': { budget_s: 60 },
   'two-envs': { budget_s: 60 },
   microtasks: { budget_s: 60 },
+  'engine-checks': { budget_s: 60 },
   // Holder frees are counted by the addon's operator delete, which ASan builds leave to the sanitizer.
   'finalizer-alloc': { budget_s: 60, node_args: ['--expose-gc'], builds: ['debug'] },
 };

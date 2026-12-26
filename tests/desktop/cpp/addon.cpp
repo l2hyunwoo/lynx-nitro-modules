@@ -28,7 +28,11 @@ const char* buildProbe() {
   return "tsan";
 #endif
 #endif
+#ifdef NDEBUG
+  return "release";
+#else
   return "debug";
+#endif
 }
 
 FuncPtr DesktopResolver::getFuncPtr(const char* name) {
@@ -79,7 +83,12 @@ napi_value init(napi_env env, napi_value exportsObject) {
     registerStubs();
   });
   auto* chosen = std::exchange(nextResolver, nullptr);
-  EnvHost::attach(env, chosen ? *chosen : resolver());
+  try {
+    EnvHost::attach(env, chosen ? *chosen : resolver());
+  } catch (const std::exception& error) {
+    napi_throw_error(env, nullptr, error.what());
+    return nullptr;
+  }
   std::vector<napi_property_descriptor> properties;
   for (const auto& item : exports()) {
     properties.push_back({item.name, nullptr, item.callback, nullptr, nullptr, nullptr, napi_default, nullptr});

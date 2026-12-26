@@ -1,5 +1,5 @@
 // Builds the desktop Node addon. Usage:
-//   node tests/desktop/scripts/build.mjs [--build=debug|asan] [--jsi=hermes|bundled] [--disable-patch=<target>/<file>]...
+//   node tests/desktop/scripts/build.mjs [--build=debug|asan|release] [--jsi=hermes|bundled] [--disable-patch=<target>/<file>]...
 // Prints the addon path on the last line. --jsi=bundled is the negative control: it must fail to compile.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -14,7 +14,7 @@ export function variantName({ build = 'debug', jsi = 'hermes', disable = [] }) {
 }
 
 export function buildDesktop({ build = 'debug', jsi = 'hermes', disable = [] } = {}) {
-  if (!['debug', 'asan'].includes(build)) throw new Error(`unknown build: ${build}`);
+  if (!['debug', 'asan', 'release'].includes(build)) throw new Error(`unknown build: ${build}`);
   const jsiRoot = { hermes: join(root, 'third_party/jsi'), bundled: join(root, 'third_party/node-api-jsi/jsi') }[jsi];
   if (!jsiRoot) throw new Error(`unknown jsi: ${jsi}`);
   const out = join(root, 'build/desktop', variantName({ build, jsi, disable }));
@@ -22,7 +22,7 @@ export function buildDesktop({ build = 'debug', jsi = 'hermes', disable = [] } =
   updatePatchedSources(join(out, 'src'), disable);
   execFileSync('node', [join(root, 'tests/desktop/scripts/gen-stubs.mjs'), join(out, 'stubs.cpp')], { stdio: 'inherit' });
   const run = (args) => execFileSync('cmake', args, { stdio: ['ignore', 'inherit', 'inherit'] });
-  run(['-S', join(root, 'tests/desktop'), '-B', join(out, 'cmake'), '-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Debug',
+  run(['-S', join(root, 'tests/desktop'), '-B', join(out, 'cmake'), '-G', 'Ninja', `-DCMAKE_BUILD_TYPE=${build === 'release' ? 'Release' : 'Debug'}`,
     `-DPATCHED=${join(out, 'src')}`, `-DJSI_ROOT=${jsiRoot}`, `-DSTUBS_CPP=${join(out, 'stubs.cpp')}`,
     `-DNODE_EXECUTABLE=${process.execPath}`, `-DASAN=${build === 'asan' ? 'ON' : 'OFF'}`]);
   run(['--build', join(out, 'cmake')]);

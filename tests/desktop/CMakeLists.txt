@@ -18,7 +18,9 @@ endif()
 
 include(${REPO}/packages/lynx-nitro-modules/cpp/CMakeLists.txt)
 # Nitro enables its debug-only argument checks under DEBUG, as Xcode debug builds do (NitroDefines.hpp).
-target_compile_definitions(lynx_nitro_core PUBLIC DEBUG=1)
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Release")
+  target_compile_definitions(lynx_nitro_core PUBLIC DEBUG=1)
+endif()
 # The desktop build reuses Nitro's Apple logger and thread helpers (macOS).
 target_sources(lynx_nitro_core PRIVATE
   ${PATCHED}/nitro-core/native/apple/src/NitroLogger.cpp
@@ -51,11 +53,13 @@ add_library(lynx_nitro_desktop MODULE
   cpp/probes-two-envs.cpp
   cpp/probes-shared-env.cpp
   cpp/probes-microtasks.cpp
+  cpp/probes-engine.cpp
+  ../shared/engine-checks.cpp
   cpp/desktop-adapters.cpp
   cpp/upstream-globals.cpp
   ${STUBS_CPP} ${FIXTURE_SOURCES} ${EXTRA_SOURCES})
 target_include_directories(lynx_nitro_desktop PRIVATE
-  ${CMAKE_CURRENT_LIST_DIR}/cpp
+  ${CMAKE_CURRENT_LIST_DIR}/cpp ${CMAKE_CURRENT_LIST_DIR}/../shared
   ${UP}/nitro-test/cpp ${UP}/nitro-test/nitrogen/generated/shared/c++/include
   ${UP}/nitro-test-external/cpp ${UP}/nitro-test-external/nitrogen/generated/shared/c++/include)
 target_link_libraries(lynx_nitro_desktop PRIVATE lynx_nitro_core)

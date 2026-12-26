@@ -1,5 +1,7 @@
 // PrimJS QuickJS under Lynx: validate napi_adjust_external_memory(0) as an observation counter with a direct
 // 64 MiB report, then measure a 64 MiB Nitro native ArrayBuffer and count what the core reported.
+#include "adapter.hpp"
+
 #include <NitroModules/ArrayBuffer.hpp>
 #include <NitroModules/JSIConverter+ArrayBuffer.hpp>
 #include <NodeApiJsiRuntime.h>
@@ -33,7 +35,6 @@ napi_status countingAdjust(napi_env env, int64_t change, int64_t* result) {
   return originalAdjust(env, change, result);
 }
 
-// Lynx's Node-API lives in libnapi_adapter.so (primjs AAR); it is already loaded with Lynx.
 struct AdapterResolver final : Microsoft::NodeApiJsi::IFuncResolver {
   void* library = dlopen("libnapi_adapter.so", RTLD_NOW);
   FuncPtr getFuncPtr(const char* name) override {
@@ -46,10 +47,19 @@ struct AdapterResolver final : Microsoft::NodeApiJsi::IFuncResolver {
   }
 };
 
+AdapterResolver& adapterResolver() {
+  static AdapterResolver resolver;
+  return resolver;
+}
+
 } // namespace
 
+Microsoft::NodeApiJsi::IFuncResolver& adapter() {
+  return adapterResolver();
+}
+
 extern "C" JNIEXPORT jstring JNICALL Java_io_github_l2hyunwoo_lynx_nitro_probe_NativeProbe_measureMemory(JNIEnv* jni, jclass, jlong napiEnv, jstring runtimeType) {
-  static AdapterResolver resolver;
+  auto& resolver = adapterResolver();
   auto env = reinterpret_cast<napi_env>(napiEnv);
   auto adjust = reinterpret_cast<Adjust>(dlsym(resolver.library, "napi_adjust_external_memory"));
   constexpr int64_t size = int64_t{64} << 20;

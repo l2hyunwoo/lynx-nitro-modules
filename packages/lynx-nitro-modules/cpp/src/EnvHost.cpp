@@ -86,19 +86,26 @@ EnvHost* EnvHost::find(napi_env env) {
 
 EnvHost::EnvHost(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver)
     : env_(env), api_(std::make_unique<Microsoft::NodeApiJsi::JSRuntimeApi>(&resolver)) {
-#ifndef NODE_API_JSI_ENV_TABLES
-  Microsoft::NodeApiJsi::JSRuntimeApi::setCurrent(api_.get());
-#endif
-  plain_ = Microsoft::NodeApiJsi::makeNodeApiJsiRuntime(env, api_.get(), [] {});
-  runtime_ = std::make_unique<OwnedDataRuntime>(*plain_);
-  dispatcher_ = HostDispatcher::create(env, [this] { releaseRuntime(); });
-  margelo::nitro::install(*runtime_, dispatcher_);
-  if (napi_add_env_cleanup_hook(env, &EnvHost::onEnvCleanup, this) != napi_ok) {
-    throw std::runtime_error("napi_add_env_cleanup_hook failed");
-  }
+  // Installing Nitro can already run JS, and node-api-jsi's callbacks look the table up.
 #ifdef NODE_API_JSI_ENV_TABLES
   Microsoft::NodeApiJsi::JSRuntimeApi::setForEnv(env, api_.get());
+#else
+  Microsoft::NodeApiJsi::JSRuntimeApi::setCurrent(api_.get());
 #endif
+  try {
+    plain_ = Microsoft::NodeApiJsi::makeNodeApiJsiRuntime(env, api_.get(), [] {});
+    runtime_ = std::make_unique<OwnedDataRuntime>(*plain_);
+    dispatcher_ = HostDispatcher::create(env, [this] { releaseRuntime(); });
+    margelo::nitro::install(*runtime_, dispatcher_);
+    if (napi_add_env_cleanup_hook(env, &EnvHost::onEnvCleanup, this) != napi_ok) {
+      throw std::runtime_error("napi_add_env_cleanup_hook failed");
+    }
+  } catch (...) {
+    if (dispatcher_) dispatcher_->close(DetachSite::Lifecycle);
+    // The env can still call or finalize the JS functions made so far, and that reads the table.
+    (void)api_.release();
+    throw;
+  }
   ++counters().attaches;
 }
 
