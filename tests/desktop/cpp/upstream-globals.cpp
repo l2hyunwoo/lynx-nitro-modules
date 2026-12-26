@@ -30,7 +30,19 @@ napi_value installUpstreamGlobals(napi_env env, napi_callback_info) {
   rt.global().setProperty(rt, "destroyOnBackgroundThread", jsi::Function::createFromHostFunction(rt, name, 1, destroyOnBackgroundThread));
   return undefined(env);
 }
-ExportRegistrar registrar("installUpstreamGlobals", installUpstreamGlobals);
+
+// holdJobs(hold): keeps dispatched jobs queued, and later wakes the dispatcher once for each of them.
+napi_value holdJobs(napi_env env, napi_callback_info info) {
+  bool hold = false;
+  check(napi_get_value_bool(env, args(env, info, 1)[0], &hold), "hold");
+  auto& dispatcher = *EnvHost::find(env)->dispatcher();
+  size_t jobs = dispatcher.pending();
+  dispatcher.setHold(hold);
+  for (size_t i = 1; !hold && i < jobs; i++) dispatcher.setHold(false);
+  return undefined(env);
+}
+ExportRegistrar r1("installUpstreamGlobals", installUpstreamGlobals);
+ExportRegistrar r2("holdJobs", holdJobs);
 
 } // namespace
 } // namespace lynxnitro::desktop

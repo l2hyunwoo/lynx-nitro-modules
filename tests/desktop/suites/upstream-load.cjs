@@ -22,9 +22,27 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, new Promise((_, reject) => (timer = setTimeout(() => reject(new Error(`Timed out after ${ms}ms`)), ms)))]).finally(() => clearTimeout(timer));
 }
 
+// Hermes finalizes objects inside gc(). Node finalizes them in the next immediate phase, and it can run many dispatched
+// jobs before that phase, so jobs wait for it.
+function finalizeBeforeNextJob(addon) {
+  const collect = globalThis.gc;
+  let held = false;
+  globalThis.gc = () => {
+    collect();
+    if (held) return;
+    held = true;
+    addon.holdJobs(true);
+    setImmediate(() => {
+      held = false;
+      addon.holdJobs(false);
+    });
+  };
+}
+
 async function runFile() {
   const addon = require(process.env.LNM_ADDON);
   addon.installUpstreamGlobals();
+  finalizeBeforeNextJob(addon);
   const results = {};
   try {
     loadBundle();
