@@ -1,0 +1,254 @@
+--- a/src/NodeApiJsiRuntime.cpp
++++ b/src/NodeApiJsiRuntime.cpp
+@@ -732,6 +732,8 @@
+ 
+     void incRefCount() const noexcept;
+     void decRefCount() const noexcept;
++
++    bool isReferencedDirectly(const NodeApiJsiRuntime &runtime) const noexcept;
+ 
+     // Creates `napi_ref ref_` field for the `napi_value value_` field.
+     NodeApiRefCountedPointerValue *createNodeApiRef(NodeApiJsiRuntime &runtime);
+@@ -867,8 +869,19 @@
+     std::shared_ptr<NodeApiJsiRuntime*> lifetime_;
+     jsi::HostFunctionType hostFunction_;
+     NodeApiJsiRuntime &runtime_;
++  };
++
++  // The native state of one JS object, which owns this holder.
++  struct NativeStateHolder {
++    explicit NativeStateHolder(std::shared_ptr<jsi::NativeState> &&value)
++        : state(std::move(value)) {}
++    std::shared_ptr<jsi::NativeState> state;
+   };
++  NativeStateHolder *getNativeStateHolder(napi_value obj) const;
+ 
++  // Whether an object shares the wrap record of its prototype.
++  bool detectSharedRecords() const;
++
+   // Wraps up the jsr_prepared_script.
+   class NodeApiPreparedJavaScript final : public jsi::PreparedJavaScript {
+    public:
+@@ -1038,6 +1051,7 @@
+  private: // Fields
+   napi_env env_{};
+   JSRuntimeApi *jsrApi_;
++  bool sharesRecords_{true};
+   std::function<void()> onDelete_;
+   std::string sourceURL_;
+ 
+@@ -1057,6 +1071,7 @@
+     NodeApiRefHolder hostObjectSymbol;
+     NodeApiRefHolder length;
+     NodeApiRefHolder message;
++    NodeApiRefHolder nativeStateSymbol;
+     NodeApiRefHolder ownKeys;
+     NodeApiRefHolder propertyIsEnumerable;
+     NodeApiRefHolder prototype;
+@@ -1172,6 +1187,7 @@
+     std::function<void()> onDelete) noexcept
+     : env_(env), jsrApi_(jsrApi), onDelete_(std::move(onDelete)) {
+   NodeApiScope scope{*this};
++  sharesRecords_ = detectSharedRecords(); // The references below depend on it.
+   propertyId_.Error = makeNodeApiRef(
+       getPropertyIdFromName("Error"), NodeApiPointerValueKind::String);
+   propertyId_.Object = makeNodeApiRef(
+@@ -1201,6 +1217,8 @@
+       getPropertyIdFromName("length"), NodeApiPointerValueKind::String);
+   propertyId_.message = makeNodeApiRef(
+       getPropertyIdFromName("message"), NodeApiPointerValueKind::String);
++  propertyId_.nativeStateSymbol = makeNodeApiRef(
++      createSymbol("nativeStateSymbol"), NodeApiPointerValueKind::Symbol);
+   propertyId_.ownKeys = makeNodeApiRef(
+       getPropertyIdFromName("ownKeys"), NodeApiPointerValueKind::String);
+   propertyId_.propertyIsEnumerable = makeNodeApiRef(
+@@ -1232,7 +1250,30 @@
+   *lifetime_ = nullptr;
+   if (onDelete_) {
+     onDelete_();
++  }
++}
++
++bool NodeApiJsiRuntime::detectSharedRecords() const {
++  static int data;
++  void *found{};
++  napi_value global{}, objectClass{}, create{}, prototype{}, object{};
++  if (jsrApi_->napi_get_global(env_, &global) != napi_ok ||
++      jsrApi_->napi_get_named_property(
++          env_, global, "Object", &objectClass) != napi_ok ||
++      jsrApi_->napi_get_named_property(
++          env_, objectClass, "create", &create) != napi_ok ||
++      jsrApi_->napi_create_object(env_, &prototype) != napi_ok ||
++      jsrApi_->napi_call_function(
++          env_, objectClass, create, 1, &prototype, &object) != napi_ok) {
++    return true;
++  }
++  // An engine that cannot wrap a plain object is not a standard one either.
++  if (jsrApi_->napi_wrap(env_, prototype, &data, nullptr, nullptr, nullptr) !=
++      napi_ok) {
++    return true;
+   }
++  return jsrApi_->napi_unwrap(env_, object, &found) == napi_ok &&
++      found == &data;
+ }
+ 
+ jsi::Value NodeApiJsiRuntime::evaluateJavaScript(
+@@ -1712,44 +1753,65 @@
+ }
+ 
+ #if JSI_VERSION >= 7
++// Where objects share the records of their prototypes, napi_wrap cannot tell whose native state it finds. An own symbol
++// property holds the native state there.
++NodeApiJsiRuntime::NativeStateHolder *NodeApiJsiRuntime::getNativeStateHolder(
++    napi_value obj) const {
++  if (!sharesRecords_) {
++    void *holder{};
++    napi_status status = jsrApi_->napi_unwrap(env_, obj, &holder);
++    return status == napi_ok ? static_cast<NativeStateHolder *>(holder)
++                             : nullptr;
++  }
++  napi_value symbol = getNodeApiValue(propertyId_.nativeStateSymbol);
++  bool isOwn{};
++  CHECK_NAPI(jsrApi_->napi_has_own_property(env_, obj, symbol, &isOwn));
++  if (!isOwn) {
++    return nullptr;
++  }
++  return static_cast<NativeStateHolder *>(
++      getExternalData(getProperty(obj, symbol)));
++}
++
+ bool NodeApiJsiRuntime::hasNativeState(const jsi::Object &obj) {
+   NodeApiScope scope{*this};
+-  void *nativeState{};
+-  napi_status status =
+-      jsrApi_->napi_unwrap(env_, getNodeApiValue(obj), &nativeState);
+-  return status == napi_ok && nativeState != nullptr;
++  NativeStateHolder *holder = getNativeStateHolder(getNodeApiValue(obj));
++  return holder != nullptr && holder->state != nullptr;
+ }
+ 
+ std::shared_ptr<jsi::NativeState> NodeApiJsiRuntime::getNativeState(
+     const jsi::Object &obj) {
+   NodeApiScope scope{*this};
+-  void *nativeState{};
+-  CHECK_NAPI(jsrApi_->napi_unwrap(env_, getNodeApiValue(obj), &nativeState));
+-  if (nativeState != nullptr) {
+-    return *reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(nativeState);
+-  } else {
+-    return std::shared_ptr<jsi::NativeState>();
++  NativeStateHolder *holder = getNativeStateHolder(getNodeApiValue(obj));
++  // Nitro calls methods on the result without a check in release builds.
++  if (holder == nullptr || holder->state == nullptr) {
++    throw jsi::JSINativeException("The object has no native state");
+   }
++  return holder->state;
+ }
+ 
+ void NodeApiJsiRuntime::setNativeState(
+     const jsi::Object &obj,
+     std::shared_ptr<jsi::NativeState> state) {
+   NodeApiScope scope{*this};
+-  if (hasNativeState(obj)) {
+-    void *nativeState{};
+-    CHECK_NAPI(
+-        jsrApi_->napi_remove_wrap(env_, getNodeApiValue(obj), &nativeState));
+-    delete reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(nativeState);
+-  }
+-
+-  if (state) {
++  napi_value value = getNodeApiValue(obj);
++  if (NativeStateHolder *holder = getNativeStateHolder(value)) {
++    // The old state is destroyed after the swap, because its destructor may use this object again.
++    std::swap(holder->state, state);
++  } else if (state && sharesRecords_) {
++    setProperty(
++        value,
++        getNodeApiValue(propertyId_.nativeStateSymbol),
++        createExternalObject(
++            std::make_unique<NativeStateHolder>(std::move(state))),
++        napi_property_attributes::napi_default);
++  } else if (state) {
+     CHECK_NAPI(jsrApi_->napi_wrap(
+         env_,
+-        getNodeApiValue(obj),
+-        new std::shared_ptr<jsi::NativeState>(std::move(state)),
++        value,
++        new NativeStateHolder(std::move(state)),
+         [](node_api_nogc_env /*env*/, void *data, void * /*finalize_hint*/) {
+-          delete reinterpret_cast<std::shared_ptr<jsi::NativeState> *>(data);
++          delete reinterpret_cast<NativeStateHolder *>(data);
+         },
+         nullptr,
+         nullptr));
+@@ -2229,6 +2291,17 @@
+     NodeApiJsiRuntime & /*runtime*/) const noexcept {
+   incRefCount();
+   return const_cast<NodeApiRefCountedPointerValue *>(this);
++}
++
++// Other values than objects are held through an object. PrimJS needs that for objects too: a
++// reference adds a record to its object, and objects that inherit from it would register their weak references in that
++// record, which outlives them. Elsewhere objects are referenced directly, because the holder cannot be made while an
++// exception is pending.
++bool NodeApiJsiRuntime::NodeApiRefCountedPointerValue::isReferencedDirectly(
++    const NodeApiJsiRuntime &runtime) const noexcept {
++  return pointerKind_ == NodeApiPointerValueKind::WeakObject ||
++      (pointerKind_ == NodeApiPointerValueKind::Object &&
++       !runtime.sharesRecords_);
+ }
+ 
+ napi_value NodeApiJsiRuntime::NodeApiRefCountedPointerValue::getValue(
+@@ -2242,8 +2315,7 @@
+   }
+ 
+   JSRuntimeApi *jsrApi = JSRuntimeApi::current();
+-  if (pointerKind_ == NodeApiPointerValueKind::Object ||
+-      pointerKind_ == NodeApiPointerValueKind::WeakObject) {
++  if (isReferencedDirectly(runtime)) {
+     CHECK_NAPI_ELSE_CRASH(
+         jsrApi->napi_get_reference_value(runtime.getEnv(), ref_, &value_));
+   } else {
+@@ -2346,10 +2418,7 @@
+   JSRuntimeApi *jsrApi = JSRuntimeApi::current();
+   CHECK_ELSE_CRASH(value_ != nullptr, "value_ must not be null");
+   CHECK_ELSE_CRASH(ref_ == nullptr, "ref_ must be null");
+-  if (pointerKind_ == NodeApiPointerValueKind::Object) {
+-    CHECK_NAPI_ELSE_CRASH(
+-        jsrApi->napi_create_reference(runtime.getEnv(), value_, 1, &ref_));
+-  } else if (pointerKind_ != NodeApiPointerValueKind::WeakObject) {
++  if (!isReferencedDirectly(runtime)) {
+     napi_value obj{};
+     CHECK_NAPI_ELSE_CRASH(jsrApi->napi_create_object(runtime.getEnv(), &obj));
+     CHECK_NAPI_ELSE_CRASH(jsrApi->napi_set_named_property(
+@@ -2358,7 +2427,11 @@
+         jsrApi->napi_create_reference(runtime.getEnv(), obj, 1, &ref_));
+   } else {
+     CHECK_NAPI_ELSE_CRASH(
+-        jsrApi->napi_create_reference(runtime.getEnv(), value_, 0, &ref_));
++        jsrApi->napi_create_reference(
++            runtime.getEnv(),
++            value_,
++            pointerKind_ == NodeApiPointerValueKind::Object ? 1 : 0,
++            &ref_));
+   }
+   return this;
+ }
+@@ -3359,6 +3432,18 @@
+     span<napi_value> args) {
+   // args[0] - the Proxy target object.
+   // args[1] - the property
++  if (strictEquals(args[1], getNodeApiValue(propertyId_.nativeStateSymbol))) {
++    // The native state belongs to the target. The host object must not see the symbol.
++    if (getNativeStateHolder(args[0]) == nullptr) {
++      return getUndefined();
++    }
++    napi_value descriptor = createNodeApiObject();
++    setProperty(
++        descriptor,
++        getNodeApiValue(propertyId_.value),
++        getProperty(args[0], args[1]));
++    return descriptor;
++  }
+   const auto &hostObject = getJsiHostObject(args[0]);
+   PropNameIDView propertyId{this, args[1]};
+ 
