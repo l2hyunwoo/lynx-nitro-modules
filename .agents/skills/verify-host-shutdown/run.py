@@ -281,10 +281,13 @@ class Native:
                         *map(str, objects.values()), '-o', str(exe)], check=True)
         return exe
 
+# abandon() leaks on purpose. On Linux libc++abi frees the message of an exception with its own operator delete, which looks like a mismatch.
+ASAN = 'detect_leaks=0' + ('' if sys.platform == 'darwin' else ':alloc_dealloc_mismatch=0')
+
 def execute(out, label, command, limit):
     try:
         run = subprocess.run([str(part) for part in command], capture_output=True, text=True, errors='replace', timeout=limit,
-                             env={**os.environ, 'ASAN_OPTIONS': 'detect_leaks=0'}) # abandon() leaks on purpose
+                             env={**os.environ, 'ASAN_OPTIONS': ASAN})
     except subprocess.TimeoutExpired:
         return 2, f'no result after {limit} s; run it again on an idle machine'
     log = run.stdout + run.stderr
@@ -293,7 +296,7 @@ def execute(out, label, command, limit):
         return 0, log.strip().splitlines()[-1]
     why = re.search(r'^BROKEN .*$', log, re.M)
     if report := re.search(r'^.*(?:ERROR|WARNING): \w+Sanitizer: .*?^SUMMARY: .*?$', log, re.M | re.S):
-        return 1, why[0] if why else report[0].splitlines()[-1] + '\n' + report[0][:4000]
+        return 1, why[0] if why else '\n'.join([report[0].splitlines()[-1], *(line[:200] for line in report[0].splitlines()[:80])])
     return 1, why[0] if why else f'exit {run.returncode}'
 
 def replay(out, exe, name, info, paths, label='', patience=60, small=()):
