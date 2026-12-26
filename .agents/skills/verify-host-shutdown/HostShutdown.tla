@@ -7,7 +7,7 @@ CONSTANTS Producers,     \* each holds one lease and submits one final completio
           Detach,        \* "none", "other" (another thread) or "lifecycle" (JS thread, outside a task)
           Broken         \* "none" or a named defect, see Defects
 Defects == {"none", "lease-end-no-wake", "ignore-leases", "lease-ends-before-submit",
-            "late-closure-ignores-release-window"}
+            "late-closure-ignores-release-window", "second-detach-ignored"}
 ASSUME Broken \in Defects /\ SyncProducers \subseteq Producers
 VARIABLES accepting, armed, closed, draining, released, gone, unsafe, detached,
           leases, queue, tokens, job, prod, js, current, owner, detacher
@@ -76,12 +76,14 @@ DetachClaim ==
   /\ Detach # "none" /\ detacher = "ready" /\ owner = "done"
   /\ Detach = "lifecycle" => js = "idle"
   /\ detached' = TRUE
-  /\ detacher' = IF detached THEN "done" ELSE "claimed"
-  /\ js' = IF Detach = "lifecycle" /\ ~detached THEN "detaching" ELSE js
+  /\ LET acts == ~detached \/ (Detach = "lifecycle" /\ Broken # "second-detach-ignored")
+     IN /\ detacher' = IF acts THEN "claimed" ELSE "done"
+        /\ js' = IF acts /\ Detach = "lifecycle" THEN "detaching" ELSE js
   /\ UNCHANGED <<accepting, armed, closed, draining, released, leases, queue, tokens, job, prod, current, owner, gone, unsafe>>
 DetachClose ==
   /\ detacher = "claimed"
-  /\ IF closed THEN detacher' = "done" /\ js' = (IF js = "detaching" THEN "idle" ELSE js) /\ UNCHANGED <<closed, queue, job>>
+  /\ IF closed THEN /\ detacher' = "done" /\ UNCHANGED <<closed, queue, job>>
+                    /\ js' = (IF js = "detaching" THEN IF released THEN "idle" ELSE "releasing" ELSE js)
      ELSE CloseQueue /\ detacher' = "closed" /\ js' = (IF js = "detaching" THEN "releasing" ELSE js)
   /\ UNCHANGED <<accepting, armed, draining, released, detached, leases, tokens, prod, current, owner, gone, unsafe>>
 DetachWake ==
@@ -136,6 +138,8 @@ CompletionsRunBeforeRelease ==
   released => \A p \in Producers: prod[p] \in {"new", "refused"} \/ job[p] = "ran"
 \* All paths: release never leaves a submission that was neither run nor cancelled.
 NothingLeftQueued == released => queue = <<>> /\ \A p \in Producers: job[p] \notin {"queued", "running"}
+\* A lifecycle detach returns (js is idle again) only after the runtime is gone, also when another detach came first.
+LifecycleDetachReleases == (Detach = "lifecycle" /\ detacher \in {"closed", "done"} /\ js = "idle") => gone
 NoTaskAfterRelease == released => js \notin {"task", "releasing"}
 \* Producers that finish are enough: shutdown always ends in release.
 ShutdownEndsInRelease == (owner = "stopped") ~> gone

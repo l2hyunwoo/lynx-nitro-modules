@@ -103,9 +103,11 @@ EnvHost::EnvHost(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver)
 }
 
 void EnvHost::detach(DetachSite site) {
-  if (detached_.exchange(true)) return;
-  detachStartedAt = Clock::now();
-  dispatcher_->close(dispatcher_->isOnDispatcher() ? site : DetachSite::OtherThread);
+  if (!dispatcher_->isOnDispatcher()) site = DetachSite::OtherThread;
+  const bool first = !detached_.exchange(true);
+  if (!first && site != DetachSite::Lifecycle) return;
+  if (first) detachStartedAt = Clock::now();
+  dispatcher_->close(site);
 }
 
 void EnvHost::shutdown() {

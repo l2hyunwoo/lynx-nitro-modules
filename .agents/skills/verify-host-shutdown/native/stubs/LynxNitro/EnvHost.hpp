@@ -10,8 +10,10 @@ class EnvHost {
  public:
   explicit EnvHost(std::shared_ptr<HostDispatcher> d) : dispatcher(std::move(d)) {}
   void detach(DetachSite site) {
-    if (detached_.exchange(true)) return;
-    dispatcher->close(dispatcher->isOnDispatcher() ? site : DetachSite::OtherThread);
+    if (!dispatcher->isOnDispatcher()) site = DetachSite::OtherThread;
+    const bool first = !detached_.exchange(true);
+    if (!first && site != DetachSite::Lifecycle) return;
+    dispatcher->close(site);
   }
   void shutdown() { dispatcher->stopRequests([this] { detachGracefully(); }); }
   void detachGracefully() {

@@ -31,12 +31,16 @@ HostCounters& counters();
 // Owns the Nitro state of one napi_env: JSI runtime, Dispatcher and runtime data.
 class EnvHost {
  public:
-  // Installs Nitro on the first attach of `env` and returns the existing host afterwards.
+  // Installs Nitro on the first attach of `env` and returns the existing host afterwards, even if it is released.
   // `resolver` resolves Node-API functions for this env and must outlive the env.
   static EnvHost& attach(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver);
   static EnvHost* find(napi_env env);
 
-  // Starts the two-phase detach once; later calls do nothing. From another thread the site is OtherThread.
+  // Starts the two-phase detach once. From another thread the site is OtherThread.
+  // Later calls do nothing, except that a Lifecycle detach returns with the runtime released, unless the release itself
+  // calls it. The env can end right after it, so it cancels what an unfinished detach still waits for. Runtimes that
+  // share an env may each call it.
+  // A detach on another thread must return before the env ends, because the env owns this host.
   // Cancels queued work and does not wait for leases, so it is not a timeout fallback for shutdown().
   void detach(DetachSite site);
 

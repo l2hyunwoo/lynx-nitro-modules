@@ -20,6 +20,7 @@ export const SUITES = {
   'teardown-sync': { budget_s: 10 },
   'reentrant-host': { budget_s: 30 },
   'detach-modes': { budget_s: 60 },
+  'shared-env': { budget_s: 30 },
   'memory-double-count': { budget_s: 60 },
   'jsc-adapter': { budget_s: 60 },
   'api-selection': { budget_s: 60 },
