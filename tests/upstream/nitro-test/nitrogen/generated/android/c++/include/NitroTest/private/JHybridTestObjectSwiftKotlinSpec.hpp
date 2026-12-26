@@ -38,6 +38,11 @@
 #include <NitroTest/private/JCallback_std__vector_Powertrain__std__vector_Powertrain_.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
+#include <NitroModules/JULong.hpp>
+#include <NitroTest/private/JVariant_ULong_String.hpp>
+#include <NitroTest/private/JVariant_Array_ULong__String.hpp>
+#include <NitroModules/JNIConverter+Map.hpp>
+#include <NitroModules/JSIConverter+JMap.hpp>
 #include <NitroTest/private/JHybridChildSpecJavaPart.hpp>
 #include <NitroTest/private/JCallback_void.hpp>
 #include <NitroModules/AnyJSON.hpp>
@@ -48,8 +53,7 @@
 #include <NitroModules/JNIConverter+ArrayBuffer.hpp>
 #include <NitroModules/JSIConverter+JArrayBuffer.hpp>
 #include <NitroTest/private/JVariant_Boolean_Double.hpp>
-#include <NitroModules/JNIConverter+Map.hpp>
-#include <NitroModules/JSIConverter+JMap.hpp>
+#include <NitroTest/private/JVariant_NullType_Powertrain.hpp>
 #include <NitroTest/private/JCar.hpp>
 #include <NitroTest/private/JUnsignedScalar.hpp>
 #include <NitroTest/private/JUnsignedValues.hpp>
@@ -78,6 +82,9 @@
 #include <NitroTest/private/JCallback_void_std__vector_Powertrain_.hpp>
 #include <NitroTest/private/JCallback_Promise_std__vector_Powertrain__.hpp>
 #include <NitroTest/private/JCallback_std__vector_std__vector_std__optional_Person____std__vector_std__vector_std__optional_Person___.hpp>
+#include <NitroTest/private/JCallback_std__vector_uint64_t__std__vector_uint64_t_.hpp>
+#include <NitroTest/private/JCallback_uint64_t_uint64_t.hpp>
+#include <NitroTest/private/JCallback_std__vector_std__vector_uint64_t___std__vector_std__vector_uint64_t__.hpp>
 #include <NitroTest/private/JMapWrapper.hpp>
 #include <exception>
 #include <NitroModules/JNIConverter+Error.hpp>
@@ -173,8 +180,8 @@ namespace margelo::nitro::test {
     void setOptionalOldEnum(const jni::local_ref<JOptional<JOldEnum>>& optionalOldEnum);
     jni::local_ref<JOptional<JTruckPowertrain>> getOptionalEnumPlusOne();
     void setOptionalEnumPlusOne(const jni::local_ref<JOptional<JTruckPowertrain>>& optionalEnumPlusOne);
-    jni::local_ref<JOptional<margelo::nitro::test::JCallback_void_double::JavaPart>> getOptionalCallback();
-    void setOptionalCallback(const jni::local_ref<JOptional<margelo::nitro::test::JCallback_void_double::JavaPart>>& optionalCallback);
+    jni::local_ref<JOptional<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>>> getOptionalCallback();
+    void setOptionalCallback(const jni::local_ref<JOptional<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>>>& optionalCallback);
     jboolean getHasBoolean();
     jboolean getIsBoolean();
     jboolean getHasBooleanWritable();
@@ -205,14 +212,28 @@ namespace margelo::nitro::test {
     jni::local_ref<JPartialPerson> bouncePartialStruct(const jni::local_ref<JPartialPerson>& person);
     jni::local_ref<jni::JString> sumUpAllPassengers(const jni::local_ref<jni::JArrayClass<JCar>>& cars);
     jni::local_ref<jni::JArrayClass<JPowertrain>> bounceEnums(const jni::local_ref<jni::JArrayClass<JPowertrain>>& array);
-    void complexEnumCallback(const jni::local_ref<jni::JArrayClass<JPowertrain>>& array, const jni::local_ref<margelo::nitro::test::JCallback_void_std__vector_Powertrain_::JavaPart>& callback);
-    jni::local_ref<jni::JArrayClass<JPowertrain>> callEnumArrayCallback(const jni::local_ref<jni::JArrayClass<JPowertrain>>& array, const jni::local_ref<margelo::nitro::test::JCallback_std__vector_Powertrain__std__vector_Powertrain_::JavaPart>& callback);
-    jni::local_ref<margelo::nitro::test::JCallback_std__vector_Powertrain__std__vector_Powertrain_::JavaPart> getEnumArrayCallback();
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JPowertrain>>>> callEnumArrayPromiseCallback(const jni::local_ref<margelo::nitro::test::JCallback_Promise_std__vector_Powertrain__::JavaPart>& callback);
+    void complexEnumCallback(const jni::local_ref<jni::JArrayClass<JPowertrain>>& array, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_std__vector_Powertrain_::JavaPart>>& callback);
+    jni::local_ref<jni::JArrayClass<JPowertrain>> callEnumArrayCallback(const jni::local_ref<jni::JArrayClass<JPowertrain>>& array, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__vector_Powertrain__std__vector_Powertrain_::JavaPart>>& callback);
+    jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__vector_Powertrain__std__vector_Powertrain_::JavaPart>> getEnumArrayCallback();
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JPowertrain>>>> callEnumArrayPromiseCallback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_Promise_std__vector_Powertrain__::JavaPart>>& callback);
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JPowertrain>>>> awaitEnumArrayPromise(const jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JPowertrain>>>>& promise);
-    jni::local_ref<jni::JArrayClass<jni::JArrayClass<JOptional<JPerson>>>> callNestedStructCallback(const jni::local_ref<jni::JArrayClass<jni::JArrayClass<JOptional<JPerson>>>>& value, const jni::local_ref<margelo::nitro::test::JCallback_std__vector_std__vector_std__optional_Person____std__vector_std__vector_std__optional_Person___::JavaPart>& callback);
+    jni::local_ref<jni::JArrayClass<jni::JArrayClass<JOptional<JPerson>>>> callNestedStructCallback(const jni::local_ref<jni::JArrayClass<jni::JArrayClass<JOptional<JPerson>>>>& value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__vector_std__vector_std__optional_Person____std__vector_std__vector_std__optional_Person___::JavaPart>>& callback);
+    jni::local_ref<jni::JArrayClass<JULong>> bounceUnsignedArray(const jni::local_ref<jni::JArrayClass<JULong>>& array);
+    jni::local_ref<jni::JArrayClass<jni::JArrayClass<JULong>>> bounceNestedUnsignedArray(const jni::local_ref<jni::JArrayClass<jni::JArrayClass<JULong>>>& array);
+    jni::local_ref<JOptional<jni::JArrayClass<JULong>>> bounceOptionalUnsignedArray(const jni::local_ref<JOptional<jni::JArrayClass<JULong>>>& array);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JULong>>>> bounceUnsignedArrayAsync(const jni::local_ref<jni::JArrayClass<JULong>>& array);
+    jni::local_ref<jni::JArrayClass<JULong>> callUnsignedArrayCallback(const jni::local_ref<jni::JArrayClass<JULong>>& array, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__vector_uint64_t__std__vector_uint64_t_::JavaPart>>& callback);
+    jni::local_ref<JVariant_ULong_String> bounceUnsignedVariant(const jni::local_ref<JVariant_ULong_String>& variant);
+    jni::local_ref<JVariant_Array_ULong__String> bounceUnsignedArrayVariant(const jni::local_ref<JVariant_Array_ULong__String>& variant);
+    jni::local_ref<jni::JMap<jni::JString, JULong>> bounceUnsignedMap(const jni::local_ref<jni::JMap<jni::JString, JULong>>& map);
+    jni::local_ref<jni::JMap<jni::JString, jni::JArrayClass<JULong>>> bounceUnsignedArrayMap(const jni::local_ref<jni::JMap<jni::JString, jni::JArrayClass<JULong>>>& map);
+    jni::local_ref<JTypedPromise<jni::local_ref<JULong>>> bounceUnsignedAsync(uint64_t value);
+    jni::local_ref<JTypedPromise<jni::local_ref<JULong>>> callUnsignedCallbackAsync(uint64_t value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_uint64_t_uint64_t::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<JULong>>>> callUnsignedArrayCallbackAsync(const jni::local_ref<jni::JArrayClass<JULong>>& array, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__vector_uint64_t__std__vector_uint64_t_::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JArrayClass<jni::JArrayClass<JULong>>>>> bounceNestedUnsignedArrayAsync(const jni::local_ref<jni::JArrayClass<jni::JArrayClass<JULong>>>& array);
+    jni::local_ref<jni::JArrayClass<jni::JArrayClass<JULong>>> callNestedUnsignedArrayCallback(const jni::local_ref<jni::JArrayClass<jni::JArrayClass<JULong>>>& array, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__vector_std__vector_uint64_t___std__vector_std__vector_uint64_t__::JavaPart>>& callback);
     jni::local_ref<jni::JArrayClass<JHybridChildSpecJavaPart>> bounceHybridObjects(const jni::local_ref<jni::JArrayClass<JHybridChildSpecJavaPart>>& array);
-    jni::local_ref<jni::JArrayClass<margelo::nitro::test::JCallback_void::JavaPart>> bounceFunctions(const jni::local_ref<jni::JArrayClass<margelo::nitro::test::JCallback_void::JavaPart>>& functions);
+    jni::local_ref<jni::JArrayClass<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>> bounceFunctions(const jni::local_ref<jni::JArrayClass<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>>& functions);
     jni::local_ref<jni::JArrayClass<JAnyJSON>> bounceMaps(const jni::local_ref<jni::JArrayClass<JAnyJSON>>& maps);
     jni::local_ref<jni::JArrayClass<JTypedPromise<jni::local_ref<jni::JDouble>>>> bouncePromises(const jni::local_ref<jni::JArrayClass<JTypedPromise<jni::local_ref<jni::JDouble>>>>& promises);
     jni::local_ref<jni::JArrayClass<JArrayBuffer::JavaPart>> bounceArrayBuffers(const jni::local_ref<jni::JArrayClass<JArrayBuffer::JavaPart>>& arrayBuffers);
@@ -237,6 +258,9 @@ namespace margelo::nitro::test {
     jni::local_ref<jni::JString> tryMiddleParam(jdouble num, const jni::local_ref<JOptional<jni::JBoolean>>& boo, const jni::local_ref<jni::JString>& str);
     jni::local_ref<JOptional<JPowertrain>> tryOptionalEnum(const jni::local_ref<JOptional<JPowertrain>>& value);
     jboolean tryTrailingOptional(jdouble num, const jni::local_ref<jni::JString>& str, const jni::local_ref<JOptional<jni::JBoolean>>& boo);
+    jni::local_ref<JOptional<JTruckPowertrain>> parseTruckPowertrain(const jni::local_ref<jni::JString>& value);
+    jni::local_ref<jni::JString> stringifyTruckPowertrain(const jni::local_ref<JTruckPowertrain>& value);
+    jni::local_ref<JVariant_NullType_Powertrain> bouncePowertrainOrNull(const jni::local_ref<JVariant_NullType_Powertrain>& value);
     jlong calculateFibonacciSync(jdouble value);
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JLong>>> calculateFibonacciAsync(jdouble value);
     jni::local_ref<JTypedPromise<void>> wait(jdouble seconds);
@@ -251,32 +275,32 @@ namespace margelo::nitro::test {
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> awaitAndGetPromise(const jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>>& promise);
     jni::local_ref<JTypedPromise<jni::local_ref<JCar>>> awaitAndGetComplexPromise(const jni::local_ref<JTypedPromise<jni::local_ref<JCar>>>& promise);
     jni::local_ref<JTypedPromise<void>> awaitPromise(const jni::local_ref<JTypedPromise<void>>& promise);
-    void callCallback(const jni::local_ref<margelo::nitro::test::JCallback_void::JavaPart>& callback);
-    void callInlineCallback(const jni::local_ref<margelo::nitro::test::JCallback_void::JavaPart>& callback);
-    jdouble callInlineCallbackWithValue(jdouble value, const jni::local_ref<margelo::nitro::test::JCallback_double_double::JavaPart>& callback);
-    jni::local_ref<JTypedPromise<void>> callCallbackThatReturnsPromiseVoid(const jni::local_ref<margelo::nitro::test::JCallback_Promise_void_::JavaPart>& callback);
-    void callAll(const jni::local_ref<margelo::nitro::test::JCallback_void::JavaPart>& first, const jni::local_ref<margelo::nitro::test::JCallback_void::JavaPart>& second, const jni::local_ref<margelo::nitro::test::JCallback_void::JavaPart>& third);
-    void callWithOptional(const jni::local_ref<JOptional<jni::JDouble>>& value, const jni::local_ref<margelo::nitro::test::JCallback_void_std__optional_double_::JavaPart>& callback);
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callSumUpNTimes(const jni::local_ref<margelo::nitro::test::JCallback_double::JavaPart>& callback, jdouble n);
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callbackAsyncPromise(const jni::local_ref<margelo::nitro::test::JCallback_Promise_double_::JavaPart>& callback);
-    jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> callbackAsyncPromiseBuffer(const jni::local_ref<margelo::nitro::test::JCallback_Promise_ArrayBuffer_::JavaPart>& callback);
-    jni::local_ref<margelo::nitro::test::JCallback_void_double::JavaPart> getComplexCallback();
-    void twoOptionalCallbacks(jdouble value, const jni::local_ref<JOptional<margelo::nitro::test::JCallback_void_double::JavaPart>>& first, const jni::local_ref<JOptional<margelo::nitro::test::JCallback_void_std__string::JavaPart>>& second);
-    void errorCallback(const jni::local_ref<margelo::nitro::test::JCallback_void_std__exception_ptr::JavaPart>& onError);
-    jni::local_ref<margelo::nitro::test::JCallback_void_double::JavaPart> createNativeCallback(const jni::local_ref<margelo::nitro::test::JCallback_void_double::JavaPart>& wrappingJsCallback);
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> getValueFromJSCallbackAndWait(const jni::local_ref<margelo::nitro::test::JCallback_double::JavaPart>& getValue);
-    jni::local_ref<JTypedPromise<void>> getValueFromJsCallback(const jni::local_ref<margelo::nitro::test::JCallback_std__string::JavaPart>& callback, const jni::local_ref<margelo::nitro::test::JCallback_void_std__string::JavaPart>& andThenCall);
-    void callSyncCallback(jdouble value, const jni::local_ref<margelo::nitro::test::JCallback_void_double::JavaPart>& callback);
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callAsyncCallback(jdouble value, const jni::local_ref<margelo::nitro::test::JCallback_double_double::JavaPart>& callback);
-    jni::local_ref<JTypedPromise<void>> callAsyncVoidCallback(const jni::local_ref<margelo::nitro::test::JCallback_void::JavaPart>& callback);
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> callAsyncBooleanCallback(jboolean value, const jni::local_ref<margelo::nitro::test::JCallback_bool_bool::JavaPart>& callback);
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> awaitAsyncCallback(jdouble value, const jni::local_ref<margelo::nitro::test::JCallback_double_double::JavaPart>& callback);
-    void callAndForgetCallback(jdouble value, const jni::local_ref<margelo::nitro::test::JCallback_double_double::JavaPart>& callback);
+    void callCallback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>& callback);
+    void callInlineCallback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>& callback);
+    jdouble callInlineCallbackWithValue(jdouble value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double_double::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<void>> callCallbackThatReturnsPromiseVoid(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_Promise_void_::JavaPart>>& callback);
+    void callAll(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>& first, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>& second, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>& third);
+    void callWithOptional(const jni::local_ref<JOptional<jni::JDouble>>& value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_std__optional_double_::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callSumUpNTimes(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double::JavaPart>>& callback, jdouble n);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callbackAsyncPromise(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_Promise_double_::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<jni::local_ref<JArrayBuffer::JavaPart>>> callbackAsyncPromiseBuffer(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_Promise_ArrayBuffer_::JavaPart>>& callback);
+    jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>> getComplexCallback();
+    void twoOptionalCallbacks(jdouble value, const jni::local_ref<JOptional<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>>>& first, const jni::local_ref<JOptional<JCallback<margelo::nitro::test::JCallback_void_std__string::JavaPart>>>& second);
+    void errorCallback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_std__exception_ptr::JavaPart>>& onError);
+    jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>> createNativeCallback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>>& wrappingJsCallback);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> getValueFromJSCallbackAndWait(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double::JavaPart>>& getValue);
+    jni::local_ref<JTypedPromise<void>> getValueFromJsCallback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__string::JavaPart>>& callback, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_std__string::JavaPart>>& andThenCall);
+    void callSyncCallback(jdouble value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callAsyncCallback(jdouble value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double_double::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<void>> callAsyncVoidCallback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_void::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JBoolean>>> callAsyncBooleanCallback(jboolean value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_bool_bool::JavaPart>>& callback);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> awaitAsyncCallback(jdouble value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double_double::JavaPart>>& callback);
+    void callAndForgetCallback(jdouble value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double_double::JavaPart>>& callback);
     jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callNativeCallbackAsync(jdouble value);
     jni::local_ref<JTypedPromise<void>> callThrowingNativeCallbackAsync(const jni::local_ref<jni::JString>& message);
     void callThrowingNativeCallbackAndForget(const jni::local_ref<jni::JString>& message);
-    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callInlineCallbackThenEscape(jdouble value, const jni::local_ref<margelo::nitro::test::JCallback_double_double::JavaPart>& callback);
-    jni::local_ref<margelo::nitro::test::JCallback_void_double::JavaPart> getSharedNumberCallback(const jni::local_ref<margelo::nitro::test::external::JHybridSharedSpecializationsSpecJavaPart>& shared);
+    jni::local_ref<JTypedPromise<jni::local_ref<jni::JDouble>>> callInlineCallbackThenEscape(jdouble value, const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double_double::JavaPart>>& callback);
+    jni::local_ref<JCallback<margelo::nitro::test::JCallback_void_double::JavaPart>> getSharedNumberCallback(const jni::local_ref<margelo::nitro::test::external::JHybridSharedSpecializationsSpecJavaPart>& shared);
     jni::local_ref<JCar> getCar();
     jboolean isCarElectric(const jni::local_ref<JCar>& car);
     jboolean areCarsEqual(const jni::local_ref<JCar>& a, const jni::local_ref<JCar>& b);
@@ -316,14 +340,14 @@ namespace margelo::nitro::test {
     jni::local_ref<JHybridBaseSpecJavaPart> bounceBase(const jni::local_ref<JHybridBaseSpecJavaPart>& base);
     jni::local_ref<JHybridBaseSpecJavaPart> bounceChildBase(const jni::local_ref<JHybridChildSpecJavaPart>& child);
     jni::local_ref<JHybridChildSpecJavaPart> castBase(const jni::local_ref<JHybridBaseSpecJavaPart>& base);
-    jdouble callbackSync(const jni::local_ref<margelo::nitro::test::JCallback_double::JavaPart>& callback);
-    jni::local_ref<margelo::nitro::test::JCallback_double::JavaPart> getSyncNumberCallback();
-    jni::local_ref<margelo::nitro::test::JCallback_int64_t_int64_t::JavaPart> bounceSyncInt64Callback(const jni::local_ref<margelo::nitro::test::JCallback_int64_t_int64_t::JavaPart>& callback);
+    jdouble callbackSync(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_double::JavaPart>>& callback);
+    jni::local_ref<JCallback<margelo::nitro::test::JCallback_double::JavaPart>> getSyncNumberCallback();
+    jni::local_ref<JCallback<margelo::nitro::test::JCallback_int64_t_int64_t::JavaPart>> bounceSyncInt64Callback(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_int64_t_int64_t::JavaPart>>& callback);
     jni::local_ref<margelo::nitro::test::external::JHybridSomeExternalObjectSpecJavaPart> bounceExternalHybrid(const jni::local_ref<margelo::nitro::test::external::JHybridSomeExternalObjectSpecJavaPart>& externalObject);
     jni::local_ref<margelo::nitro::test::external::JHybridSomeExternalObjectSpecJavaPart> createInternalObject();
     jni::local_ref<JExternalObjectStruct> bounceExternalStruct(const jni::local_ref<JExternalObjectStruct>& externalStruct);
     jni::local_ref<JStringOrExternal> bounceExternalVariant(const jni::local_ref<JStringOrExternal>& variant);
-    jni::local_ref<margelo::nitro::test::external::JHybridSomeExternalObjectSpecJavaPart> createExternalVariantFromFunc(const jni::local_ref<margelo::nitro::test::JCallback_std__shared_ptr_margelo__nitro__test__external__HybridSomeExternalObjectSpec_::JavaPart>& factory);
+    jni::local_ref<margelo::nitro::test::external::JHybridSomeExternalObjectSpecJavaPart> createExternalVariantFromFunc(const jni::local_ref<JCallback<margelo::nitro::test::JCallback_std__shared_ptr_margelo__nitro__test__external__HybridSomeExternalObjectSpec_::JavaPart>>& factory);
     jni::local_ref<JCppOnlyValue> bounceCppOnlyValue(const jni::local_ref<JCppOnlyValue>& value);
     jni::local_ref<JHybridTestObjectSwiftKotlinSpecJavaPart> newTestObject();
     jni::local_ref<JTypedPromise<jni::local_ref<JHybridTestObjectSwiftKotlinSpecJavaPart>>> newTestObjectAsync();

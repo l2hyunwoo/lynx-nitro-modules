@@ -1,4 +1,4 @@
-// Pins nitro-core/nitrogen to npm `alpha-nightly`, regenerates the upstream test snapshot and records the result in tests/upstream/sync-state.json.
+// Pins nitro-core/nitrogen to npm `nightly`, regenerates the upstream test snapshot and records the result in tests/upstream/sync-state.json.
 // Usage: node scripts/sync-nitro.mjs [--dry-run]
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -52,11 +52,11 @@ function fetchCommit(dir, url, sha, sparse) {
   sh('git', ['checkout', '-q', '--force', sha], { cwd: dir });
 }
 
-// Resolves the abbreviated `g<sha>` of a nightly version on the v1 branch.
+// Resolves the abbreviated `g<sha>` of a nightly version on the main branch.
 function resolveNitroCommit(short) {
   const dir = join(cache, 'nitro-commits');
   if (!existsSync(join(dir, 'HEAD'))) sh('git', ['init', '-q', '--bare', dir]);
-  sh('git', ['--git-dir', dir, 'fetch', '-q', '--filter=tree:0', 'https://github.com/margelo/nitro.git', '+refs/heads/v1:refs/heads/v1']);
+  sh('git', ['--git-dir', dir, 'fetch', '-q', '--filter=tree:0', 'https://github.com/margelo/nitro.git', '+refs/heads/main:refs/heads/main']);
   return sh('git', ['--git-dir', dir, 'rev-parse', '--verify', `${short}^{commit}`]);
 }
 
@@ -74,9 +74,9 @@ function main() {
 
   let latest;
   try {
-    latest = sh('npm', ['view', 'nitro-core', 'dist-tags.alpha-nightly']);
+    latest = sh('npm', ['view', 'nitro-core', 'dist-tags.nightly']);
   } catch {
-    console.error('npm: failed to read nitro-core alpha-nightly');
+    console.error('npm: failed to read nitro-core nightly');
     process.exit(3);
   }
   const short = /\.g([0-9a-f]{7,40})$/.exec(latest)?.[1];

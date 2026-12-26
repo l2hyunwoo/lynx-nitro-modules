@@ -8,12 +8,6 @@
   "array-buffers.ArrayBuffer edge cases / TestObjectCpp / getBufferLastItem(Uint8Array) throws a TypedArray hint": {
     "release": "Existing main exclusion: IS_DEBUG"
   },
-  "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem(...) reads 128 as an unsigned byte": {
-    "android": "Existing main exclusion: !isKotlinSignedByte"
-  },
-  "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem(...) reads 255 as an unsigned byte": {
-    "android": "Existing main exclusion: !isKotlinSignedByte"
-  },
   "array-buffers.ArrayBuffer edge cases / TestObjectSwiftKotlin / getBufferLastItem({}) throws \"is not an ArrayBuffer\"": {
     "release": "Existing main exclusion: IS_DEBUG"
   },

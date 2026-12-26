@@ -17,7 +17,7 @@ import com.margelo.nitro.core.Callback
 @DoNotStrip
 sealed class Variant_Callback_______Unit__Double private constructor(@DoNotStrip private val index: Int) {
   @DoNotStrip
-  data class First(@DoNotStrip val value: Callback_void): Variant_Callback_______Unit__Double(0)
+  data class First(@DoNotStrip val value: Callback<() -> Unit>): Variant_Callback_______Unit__Double(0)
   @DoNotStrip
   data class Second(@DoNotStrip val value: Double): Variant_Callback_______Unit__Double(1)
 
@@ -55,18 +55,10 @@ sealed class Variant_Callback_______Unit__Double private constructor(@DoNotStrip
     @JvmStatic
     @JvmName("createFirst")
     @DoNotStrip
-    fun create(value: Callback<() -> Unit>): Variant_Callback_______Unit__Double = First(Callback_void.fromKotlin(value))
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_0(value: Callback_void): Variant_Callback_______Unit__Double = First(value)
+    fun create(value: Callback<() -> Unit>): Variant_Callback_______Unit__Double = First(value)
     @JvmStatic
     @JvmName("createSecond")
     @DoNotStrip
     fun create(value: Double): Variant_Callback_______Unit__Double = Second(value)
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_1(value: Double): Variant_Callback_______Unit__Double = Second(value)
   }
 }

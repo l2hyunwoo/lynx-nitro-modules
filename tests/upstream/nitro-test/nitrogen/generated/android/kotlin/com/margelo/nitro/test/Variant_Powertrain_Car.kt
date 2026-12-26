@@ -56,17 +56,9 @@ sealed class Variant_Powertrain_Car private constructor(@DoNotStrip private val 
     @JvmName("createFirst")
     @DoNotStrip
     fun create(value: Powertrain): Variant_Powertrain_Car = First(value)
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_0(value: Powertrain): Variant_Powertrain_Car = First(value)
     @JvmStatic
     @JvmName("createSecond")
     @DoNotStrip
     fun create(value: Car): Variant_Powertrain_Car = Second(value)
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_1(value: Car): Variant_Powertrain_Car = Second(value)
   }
 }

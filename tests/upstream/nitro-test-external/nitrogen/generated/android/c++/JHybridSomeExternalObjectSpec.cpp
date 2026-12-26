@@ -15,7 +15,7 @@
 #include <NitroTestExternal/private/JOptionalPrimitivesHolder.hpp>
 #include <NitroModules/JNIConverter+Optional.hpp>
 #include <NitroModules/JSIConverter+JOptional.hpp>
-#include <NitroModules/JUInt64.hpp>
+#include <NitroModules/JULong.hpp>
 
 namespace margelo::nitro::test::external {
 
@@ -64,14 +64,14 @@ namespace margelo::nitro::test::external {
   }
 
   // Properties
-  jni::local_ref<margelo::nitro::test::external::JCallback_void_double::JavaPart> JHybridSomeExternalObjectSpec::getNumberCallback() {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<margelo::nitro::test::external::JCallback_void_double::JavaPart>()>("getNumberCallback_cxx");
-    auto __result = __method(_javaPart, CxxPart::getClass());
+  jni::local_ref<JCallback<margelo::nitro::test::external::JCallback_void_double::JavaPart>> JHybridSomeExternalObjectSpec::getNumberCallback() {
+    static const auto __method = CxxPart::getClass()->getMethod<jni::local_ref<JCallback<margelo::nitro::test::external::JCallback_void_double::JavaPart>>()>("getNumberCallback");
+    auto __result = __method(_javaPart);
     return __result;
   }
-  void JHybridSomeExternalObjectSpec::setNumberCallback(const jni::local_ref<margelo::nitro::test::external::JCallback_void_double::JavaPart>& numberCallback) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<void(jni::alias_ref<margelo::nitro::test::external::JCallback_void_double::JavaPart> /* numberCallback */)>("setNumberCallback_cxx");
-    __method(_javaPart, CxxPart::getClass(), numberCallback);
+  void JHybridSomeExternalObjectSpec::setNumberCallback(const jni::local_ref<JCallback<margelo::nitro::test::external::JCallback_void_double::JavaPart>>& numberCallback) {
+    static const auto __method = CxxPart::getClass()->getMethod<void(jni::alias_ref<JCallback<margelo::nitro::test::external::JCallback_void_double::JavaPart>> /* numberCallback */)>("setNumberCallback");
+    __method(_javaPart, numberCallback);
   }
 
   // Methods
@@ -80,8 +80,8 @@ namespace margelo::nitro::test::external {
     auto __result = __method(_javaPart);
     return __result;
   }
-  jni::local_ref<JOptionalPrimitivesHolder> JHybridSomeExternalObjectSpec::createOptionalPrimitivesHolder(const jni::local_ref<JOptional<jni::JDouble>>& optionalNumber, const jni::local_ref<JOptional<jni::JBoolean>>& optionalBoolean, const jni::local_ref<JOptional<JUInt64>>& optionalUInt64, const jni::local_ref<JOptional<jni::JLong>>& optionalInt64) {
-    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptionalPrimitivesHolder>(jni::alias_ref<JOptional<jni::JDouble>> /* optionalNumber */, jni::alias_ref<JOptional<jni::JBoolean>> /* optionalBoolean */, jni::alias_ref<JOptional<JUInt64>> /* optionalUInt64 */, jni::alias_ref<JOptional<jni::JLong>> /* optionalInt64 */)>("createOptionalPrimitivesHolder_cxx");
+  jni::local_ref<JOptionalPrimitivesHolder> JHybridSomeExternalObjectSpec::createOptionalPrimitivesHolder(const jni::local_ref<JOptional<jni::JDouble>>& optionalNumber, const jni::local_ref<JOptional<jni::JBoolean>>& optionalBoolean, const jni::local_ref<JOptional<JULong>>& optionalUInt64, const jni::local_ref<JOptional<jni::JLong>>& optionalInt64) {
+    static const auto __method = CxxPart::getClass()->getNonvirtualMethod<jni::local_ref<JOptionalPrimitivesHolder>(jni::alias_ref<JOptional<jni::JDouble>> /* optionalNumber */, jni::alias_ref<JOptional<jni::JBoolean>> /* optionalBoolean */, jni::alias_ref<JOptional<JULong>> /* optionalUInt64 */, jni::alias_ref<JOptional<jni::JLong>> /* optionalInt64 */)>("createOptionalPrimitivesHolder_cxx");
     auto __result = __method(_javaPart, CxxPart::getClass(), optionalNumber, optionalBoolean, optionalUInt64, optionalInt64);
     return __result;
   }

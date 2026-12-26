@@ -30,68 +30,44 @@ import com.margelo.nitro.core.callSync
 )
 class Callback_uint64_t_uint64_t @DoNotStrip @Keep private constructor(hybridData: HybridData): CxxCallback(hybridData), Callback.Arity1<ULong, ULong> {
   override fun callSync(value: ULong): ULong {
-    val __result = callSync_cxx(value.toLong())
-    return __result.toULong()
+    return callSync_cxx(value)
   }
 
   override fun callAsync(value: ULong): Promise<ULong> {
-    val __result = callAsync_cxx(value.toLong())
-    return __result.let { __source -> Promise<ULong>().also { __promise -> __source.then { __result -> __promise.resolve(__result.toULong()) }.catch { __promise.reject(it) } } }
+    return callAsync_cxx(value)
   }
 
   override fun callAndForget(value: ULong): Unit {
-    callAndForget_cxx(value.toLong())
+    callAndForget_cxx(value)
   }
 
   /**
-   * Lets C++ call a Kotlin callback with JNI types, e.g. `Long` instead of `ULong`.
+   * Lets C++ call a callback implemented in Kotlin through a JNI entry point.
+   * C++ creates it when such a callback crosses JNI.
    */
   @DoNotStrip
   @Keep
   private class Function_cxx(private val callback: Callback<(value: ULong) -> ULong>) {
     @DoNotStrip
     @Keep
-    fun call(value: Long): Long {
-      val __result = this.callback.callSync(value.toULong())
-      return __result.toLong()
+    @JvmName("call")
+    fun call(value: ULong): ULong {
+      return this.callback.callSync(value)
     }
   }
 
   @DoNotStrip
   @Keep
-  private external fun callSync_cxx(value: Long): Long
+  @JvmName("callSync_cxx")
+  private external fun callSync_cxx(value: ULong): ULong
 
   @DoNotStrip
   @Keep
-  private external fun callAsync_cxx(value: Long): Promise<Long>
+  @JvmName("callAsync_cxx")
+  private external fun callAsync_cxx(value: ULong): Promise<ULong>
 
   @DoNotStrip
   @Keep
-  private external fun callAndForget_cxx(value: Long): Unit
-
-  companion object {
-    /**
-     * Returns the given [callback] as its JNI representation.
-     * A callback from another module keeps its C++ `Callback<...>`, and
-     * a callback created in Kotlin is wrapped in a C++ `Callback<...>` that calls it.
-     */
-    @JvmStatic
-    fun fromKotlin(callback: Callback<(value: ULong) -> ULong>): Callback_uint64_t_uint64_t {
-      return when (callback) {
-        is Callback_uint64_t_uint64_t -> callback
-        is CxxCallback -> fromCxx_cxx(callback)
-        else -> fromFunction_cxx(Function_cxx(callback))
-      }
-    }
-
-    @JvmStatic
-    @DoNotStrip
-    @Keep
-    private external fun fromCxx_cxx(callback: CxxCallback): Callback_uint64_t_uint64_t
-
-    @JvmStatic
-    @DoNotStrip
-    @Keep
-    private external fun fromFunction_cxx(function: Function_cxx): Callback_uint64_t_uint64_t
-  }
+  @JvmName("callAndForget_cxx")
+  private external fun callAndForget_cxx(value: ULong): Unit
 }

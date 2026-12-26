@@ -8,11 +8,15 @@
 #include <NitroTest/private/JCallback_uint64_t_uint64_t.hpp>
 #include <NitroModules/JNIConverter+Primitives.hpp>
 #include <NitroModules/JSIConverter+JNIPrimitives.hpp>
-#include <NitroModules/JUInt64.hpp>
+#include <NitroModules/JULong.hpp>
 #include <NitroModules/JNIConverter+Promise.hpp>
 #include <NitroModules/JSIConverter+JTypedPromise.hpp>
 
 namespace margelo::nitro::test {
+
+  jni::local_ref<JCallback_uint64_t_uint64_t::JFunction_cxx> JCallback_uint64_t_uint64_t::JFunction_cxx::create(jni::alias_ref<JCallback<JavaPart>> callback) {
+    return newInstance(callback);
+  }
 
   JNIRetainedValue<uint64_t>::Type JCallback_uint64_t_uint64_t::JFunction_cxx::invoke(JNIRetainedValue<uint64_t>::Type value) const {
     static const auto __method = javaClassStatic()->getMethod<jlong(jlong)>("call");
@@ -28,20 +32,17 @@ namespace margelo::nitro::test {
     return JNIConverter<uint64_t, jlong>::toJNI(callSync(JNIConverter<uint64_t, jlong>::fromJNI(value)));
   }
 
-  jni::local_ref<JTypedPromise<jni::local_ref<JUInt64>>> JCallback_uint64_t_uint64_t::callAsync_cxx(jlong value) {
-    return callAsync<JTypedPromise<jni::local_ref<JUInt64>>>(JNIConverter<uint64_t, jlong>::fromJNI(value));
+  jni::local_ref<JTypedPromise<jni::local_ref<JULong>>> JCallback_uint64_t_uint64_t::callAsync_cxx(jlong value) {
+    return callAsync<JTypedPromise<jni::local_ref<JULong>>>(JNIConverter<uint64_t, jlong>::fromJNI(value));
   }
 
   void JCallback_uint64_t_uint64_t::callAndForget_cxx(jlong value) {
     callAndForget(JNIConverter<uint64_t, jlong>::fromJNI(value));
   }
 
-  jni::local_ref<JCallback_uint64_t_uint64_t::JavaPart> JCallback_uint64_t_uint64_t::fromCxx_cxx(jni::alias_ref<jni::JClass>, jni::alias_ref<JCxxCallback::javaobject> callback) {
-    return create(getCallback(callback));
-  }
-
-  jni::local_ref<JCallback_uint64_t_uint64_t::JavaPart> JCallback_uint64_t_uint64_t::fromFunction_cxx(jni::alias_ref<jni::JClass>, jni::alias_ref<JFunction_cxx> function) {
-    return create(CallbackType::make(JNICallable<JFunction_cxx, NativeSignature>(jni::make_global(function))));
+  JCallback_uint64_t_uint64_t::CallbackType JCallback_uint64_t_uint64_t::fromKotlin(jni::alias_ref<JCallback<JavaPart>> callback) {
+    auto function = JFunction_cxx::create(callback);
+    return CallbackType::make(JNICallable<JFunction_cxx, NativeSignature>(jni::make_global(function)));
   }
 
   void JCallback_uint64_t_uint64_t::registerNatives() {
@@ -49,8 +50,6 @@ namespace margelo::nitro::test {
       makeNativeMethod("callSync_cxx", JCallback_uint64_t_uint64_t::callSync_cxx),
       makeNativeMethod("callAsync_cxx", JCallback_uint64_t_uint64_t::callAsync_cxx),
       makeNativeMethod("callAndForget_cxx", JCallback_uint64_t_uint64_t::callAndForget_cxx),
-      makeNativeMethod("fromCxx_cxx", JCallback_uint64_t_uint64_t::fromCxx_cxx),
-      makeNativeMethod("fromFunction_cxx", JCallback_uint64_t_uint64_t::fromFunction_cxx),
     });
   }
 

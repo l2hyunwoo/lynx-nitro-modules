@@ -56,17 +56,9 @@ sealed class Variant_Boolean_Double private constructor(@DoNotStrip private val 
     @JvmName("createFirst")
     @DoNotStrip
     fun create(value: Boolean): Variant_Boolean_Double = First(value)
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_0(value: Boolean): Variant_Boolean_Double = First(value)
     @JvmStatic
     @JvmName("createSecond")
     @DoNotStrip
     fun create(value: Double): Variant_Boolean_Double = Second(value)
-
-    @JvmStatic
-    @DoNotStrip
-    private fun fromCpp_1(value: Double): Variant_Boolean_Double = Second(value)
   }
 }

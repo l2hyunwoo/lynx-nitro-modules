@@ -30,7 +30,8 @@ export type NamedVariant = string | Car
 // A discriminating string union becomes an `enum` in C++.
 // This one is string-backed.
 export type Powertrain = 'electric' | 'gas' | 'hybrid'
-type TruckPowertrain = Powertrain | 'diesel'
+// '2stroke' starts with a digit, so its Swift case name needs a leading underscore.
+type TruckPowertrain = Powertrain | 'diesel' | '2stroke'
 
 // A classic TypeScript enum also becomes an `enum` in C++.
 // This one is number-backed.
@@ -230,6 +231,22 @@ export declare class TestObjectCpp extends HybridObject {
     value: (Person | undefined)[][],
     callback: (value: (Person | undefined)[][]) => (Person | undefined)[][]
   ): (Person | undefined)[][]
+
+  // Unsigned containers
+  bounceUnsignedArray(array: UInt64[]): UInt64[]
+  bounceNestedUnsignedArray(array: UInt64[][]): UInt64[][]
+  bounceOptionalUnsignedArray(array?: UInt64[]): UInt64[] | undefined
+  bounceUnsignedArrayAsync(array: UInt64[]): Promise<UInt64[]>
+  callUnsignedArrayCallback(array: UInt64[], callback: (array: UInt64[]) => UInt64[]): UInt64[]
+  bounceUnsignedVariant(variant: UInt64 | string): UInt64 | string
+  bounceUnsignedArrayVariant(variant: UInt64[] | string): UInt64[] | string
+  bounceUnsignedMap(map: Record<string, UInt64>): Record<string, UInt64>
+  bounceUnsignedArrayMap(map: Record<string, UInt64[]>): Record<string, UInt64[]>
+  bounceUnsignedAsync(value: UInt64): Promise<UInt64>
+  callUnsignedCallbackAsync(value: UInt64, callback: (value: UInt64) => UInt64): Promise<UInt64>
+  callUnsignedArrayCallbackAsync(array: UInt64[], callback: (array: UInt64[]) => UInt64[]): Promise<UInt64[]>
+  bounceNestedUnsignedArrayAsync(array: UInt64[][]): Promise<UInt64[][]>
+  callNestedUnsignedArrayCallback(array: UInt64[][], callback: (array: UInt64[][]) => UInt64[][]): UInt64[][]
 
   // Arrays (complex)
   bounceHybridObjects(array: Child[]): Child[]
@@ -515,6 +532,22 @@ export declare class TestObjectSwiftKotlin extends HybridObject {
     callback: (value: (Person | undefined)[][]) => (Person | undefined)[][]
   ): (Person | undefined)[][]
 
+  // Unsigned containers
+  bounceUnsignedArray(array: UInt64[]): UInt64[]
+  bounceNestedUnsignedArray(array: UInt64[][]): UInt64[][]
+  bounceOptionalUnsignedArray(array?: UInt64[]): UInt64[] | undefined
+  bounceUnsignedArrayAsync(array: UInt64[]): Promise<UInt64[]>
+  callUnsignedArrayCallback(array: UInt64[], callback: (array: UInt64[]) => UInt64[]): UInt64[]
+  bounceUnsignedVariant(variant: UInt64 | string): UInt64 | string
+  bounceUnsignedArrayVariant(variant: UInt64[] | string): UInt64[] | string
+  bounceUnsignedMap(map: Record<string, UInt64>): Record<string, UInt64>
+  bounceUnsignedArrayMap(map: Record<string, UInt64[]>): Record<string, UInt64[]>
+  bounceUnsignedAsync(value: UInt64): Promise<UInt64>
+  callUnsignedCallbackAsync(value: UInt64, callback: (value: UInt64) => UInt64): Promise<UInt64>
+  callUnsignedArrayCallbackAsync(array: UInt64[], callback: (array: UInt64[]) => UInt64[]): Promise<UInt64[]>
+  bounceNestedUnsignedArrayAsync(array: UInt64[][]): Promise<UInt64[][]>
+  callNestedUnsignedArrayCallback(array: UInt64[][], callback: (array: UInt64[][]) => UInt64[][]): UInt64[][]
+
   // Arrays (complex)
   bounceHybridObjects(array: Child[]): Child[]
   bounceFunctions(functions: (() => void)[]): (() => void)[]
@@ -550,6 +583,13 @@ export declare class TestObjectSwiftKotlin extends HybridObject {
   tryMiddleParam(num: number, boo: boolean | undefined, str: string): string
   tryOptionalEnum(value?: Powertrain): Powertrain | undefined
   tryTrailingOptional(num: number, str: string, boo?: boolean): boolean
+
+  // Generated enum string helpers (`fromString` / `stringValue` in Swift and Kotlin)
+  parseTruckPowertrain(value: string): TruckPowertrain | undefined
+  stringifyTruckPowertrain(value: TruckPowertrain): string
+
+  // A string-union enum or null
+  bouncePowertrainOrNull(value: Powertrain | null): Powertrain | null
 
   // Variants
   someVariant: number | string

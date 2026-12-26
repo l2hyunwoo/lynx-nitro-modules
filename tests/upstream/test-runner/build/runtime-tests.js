@@ -6141,6 +6141,10 @@
         const map = Object.fromEntries(createKeys(1000).map((key, i) => [key, i]));
         expect(testObject.bounceSimpleMap(map)).to.deep.equal(map);
       },
+      "bounceSimpleMap(...) keeps unicode keys": (testObject) => {
+        const map = { "\uD83D\uDD25": 1, "ключ": 2, "日本語": 3 };
+        expect(testObject.bounceSimpleMap(map)).to.deep.equal(map);
+      },
       "bounceMap(...) keeps booleans and numbers apart": (testObject) => {
         const map = { zero: 0, one: 1, no: false, yes: true };
         expect(testObject.bounceMap(map)).to.deep.equal(map);
@@ -6372,6 +6376,80 @@ newline"`,
             expect(result.callbacks[0]?.(unsigned)).to.equal(unsigned);
           }
         }
+      }
+    }),
+    ...casesForTestObjects("Unsigned containers", {
+      "bounceUnsignedArray(...) preserves all 64 bits": (testObject) => {
+        expect(testObject.bounceUnsignedArray(UNSIGNED_BOUNDARIES)).to.deep.equal(UNSIGNED_BOUNDARIES);
+        expect(testObject.bounceUnsignedArray([])).to.deep.equal([]);
+      },
+      "bounceNestedUnsignedArray(...) preserves every level": (testObject) => {
+        const nested = [[], UNSIGNED_BOUNDARIES, [18446744073709551615n]];
+        expect(testObject.bounceNestedUnsignedArray(nested)).to.deep.equal(nested);
+      },
+      "bounceOptionalUnsignedArray(...) preserves a missing and a present array": (testObject) => {
+        expect(testObject.bounceOptionalUnsignedArray(undefined)).to.equal(undefined);
+        expect(testObject.bounceOptionalUnsignedArray(UNSIGNED_BOUNDARIES)).to.deep.equal(UNSIGNED_BOUNDARIES);
+      },
+      "bounceUnsignedArrayAsync(...) resolves all 64 bits": async (testObject) => {
+        const result = await withTimeout(testObject.bounceUnsignedArrayAsync(UNSIGNED_BOUNDARIES));
+        expect(result).to.deep.equal(UNSIGNED_BOUNDARIES);
+      },
+      "callUnsignedArrayCallback(...) passes all 64 bits to JS and back": (testObject) => {
+        const received = [];
+        const result = testObject.callUnsignedArrayCallback(UNSIGNED_BOUNDARIES, (array) => {
+          received.push(array);
+          return [...array].reverse();
+        });
+        expect(received).to.deep.equal([UNSIGNED_BOUNDARIES]);
+        expect(result).to.deep.equal([...UNSIGNED_BOUNDARIES].reverse());
+      },
+      "bounceUnsignedVariant(...) preserves all 64 bits and strings": (testObject) => {
+        for (const unsigned of UNSIGNED_BOUNDARIES) {
+          expect(testObject.bounceUnsignedVariant(unsigned)).to.equal(unsigned);
+        }
+        expect(testObject.bounceUnsignedVariant("18446744073709551615")).to.equal("18446744073709551615");
+      },
+      "bounceUnsignedArrayVariant(...) preserves arrays and strings": (testObject) => {
+        expect(testObject.bounceUnsignedArrayVariant(UNSIGNED_BOUNDARIES)).to.deep.equal(UNSIGNED_BOUNDARIES);
+        expect(testObject.bounceUnsignedArrayVariant([])).to.deep.equal([]);
+        expect(testObject.bounceUnsignedArrayVariant("values")).to.equal("values");
+      },
+      "bounceUnsignedMap(...) preserves all 64 bits": (testObject) => {
+        const map = { zero: 0n, signedMaximum: 9223372036854775807n, unsignedHalf: 9223372036854775808n, maximum: 18446744073709551615n };
+        expect(testObject.bounceUnsignedMap(map)).to.deep.equal(map);
+        expect(testObject.bounceUnsignedMap({})).to.deep.equal({});
+      },
+      "bounceUnsignedArrayMap(...) preserves arrays of all 64 bits": (testObject) => {
+        const map = { empty: [], boundaries: UNSIGNED_BOUNDARIES };
+        expect(testObject.bounceUnsignedArrayMap(map)).to.deep.equal(map);
+      },
+      "bounceUnsignedAsync(...) resolves all 64 bits": async (testObject) => {
+        for (const unsigned of UNSIGNED_BOUNDARIES) {
+          expect(await withTimeout(testObject.bounceUnsignedAsync(unsigned))).to.equal(unsigned);
+        }
+      },
+      "callUnsignedCallbackAsync(...) resolves the JS result": async (testObject) => {
+        const result = await withTimeout(testObject.callUnsignedCallbackAsync(9223372036854775808n, (value) => value * 2n - 1n));
+        expect(result).to.equal(18446744073709551615n);
+      },
+      "bounceNestedUnsignedArrayAsync(...) resolves every level": async (testObject) => {
+        const nested = [[], UNSIGNED_BOUNDARIES, [18446744073709551615n]];
+        expect(await withTimeout(testObject.bounceNestedUnsignedArrayAsync(nested))).to.deep.equal(nested);
+      },
+      "callNestedUnsignedArrayCallback(...) passes every level to JS and back": (testObject) => {
+        const nested = [[], UNSIGNED_BOUNDARIES];
+        const received = [];
+        const result = testObject.callNestedUnsignedArrayCallback(nested, (array) => {
+          received.push(array);
+          return [...array].reverse();
+        });
+        expect(received).to.deep.equal([nested]);
+        expect(result).to.deep.equal([...nested].reverse());
+      },
+      "callUnsignedArrayCallbackAsync(...) resolves the JS array": async (testObject) => {
+        const result = await withTimeout(testObject.callUnsignedArrayCallbackAsync(UNSIGNED_BOUNDARIES, (array) => [...array].reverse()));
+        expect(result).to.deep.equal([...UNSIGNED_BOUNDARIES].reverse());
       }
     }),
     ...casesForTestObjects("Struct roundtrips", {
@@ -7240,6 +7318,20 @@ newline"`,
         external.numberCallback(5);
         await waitFor(() => expect(callback.calls).to.deep.equal([[5]]), CALLBACK_TIMEOUT3);
       },
+      "callback fields roundtrip through both modules": async (external, local) => {
+        const callback = recordCallback();
+        const returned = (() => {
+          const onChanged = external.wrapNumberCallback(callback);
+          const externalStruct = external.bounceCallbackStruct({ value: 55, onChanged });
+          const localStruct = local.bounceWrappedJsStyleStruct({ value: externalStruct, items: [] });
+          return localStruct.value;
+        })();
+        gc();
+        expect(returned.value).to.equal(55);
+        returned.onChanged(7);
+        local.jsStyleObjectAsParameters(returned);
+        await waitFor(() => expect(callback.calls).to.deep.equal([[7], [55]]), CALLBACK_TIMEOUT3);
+      },
       "both modules call inline callbacks": (external, local) => {
         let calls = 0;
         external.callInline(() => {
@@ -7705,8 +7797,35 @@ newline"`,
     }
     return hermesInternal.getInstrumentedStats().js_externalBytes;
   }
+  function createListenedPromise() {
+    const listeners = [];
+    const promise = new Promise(() => {});
+    Object.defineProperty(promise, "then", {
+      value: (onResolved, onRejected) => {
+        listeners.push(onResolved, onRejected);
+      }
+    });
+    return { promise, listeners };
+  }
   var cases7 = {
     ...casesForTestObjects("Memory", {
+      "awaitAndGetPromise(...) listeners can be destroyed on another thread while pending": async (testObject) => {
+        const { promise, listeners } = createListenedPromise();
+        testObject.awaitAndGetPromise(promise).catch(() => {});
+        expect(listeners).to.have.length(2);
+        for (const listener of listeners)
+          destroyOnBackgroundThread(listener);
+        await yieldToEventLoop();
+      },
+      "awaitAndGetPromise(...) listeners can be destroyed on another thread after resolving": async (testObject) => {
+        const { promise, listeners } = createListenedPromise();
+        const result = testObject.awaitAndGetPromise(promise);
+        expect(listeners).to.have.length(2);
+        listeners[0]?.(42);
+        expect(await result).to.equal(42);
+        for (const listener of listeners)
+          destroyOnBackgroundThread(listener);
+      },
       "createNativeCallback(...) callbacks still work after gc()": async (testObject) => {
         const onCalled = recordCallback();
         const callbacks = [];
@@ -7849,6 +7968,25 @@ newline"`,
       "README.md",
       "LICENSE"
     ],
+    keywords: [
+      "nitro",
+      "native",
+      "modules",
+      "ios",
+      "android",
+      "visionOS",
+      "tvOS",
+      "macOS",
+      "cpp",
+      "framework",
+      "swift",
+      "fast",
+      "jsi",
+      "turbo",
+      "interop",
+      "ffi",
+      "language"
+    ],
     repository: {
       type: "git",
       url: "git+https://github.com/margelo/nitro.git",
@@ -7866,8 +8004,8 @@ newline"`,
     scripts: {
       build: "bun js/build.mjs",
       typecheck: "tsc -p js/tsconfig.json",
-      lint: 'eslint "js/src/**/*.ts" --fix',
-      "lint-ci": 'eslint "js/src/**/*.ts" -f @jamesacarr/github-actions --max-warnings 0',
+      lint: 'eslint --config ../../config/eslint.config.mjs "js/src/**/*.ts" --fix',
+      "lint-ci": 'eslint --config ../../config/eslint.config.mjs "js/src/**/*.ts" -f @jamesacarr/github-actions --max-warnings 0',
       prepack: "bun --filter @nitro/scripts check-versions 1>&2 && bun run build 1>&2",
       clean: "rm -rf js/lib"
     }
@@ -9022,7 +9160,7 @@ newline"`,
   var INT64_MIN3 = -9223372036854775808n;
   var UINT64_MAX2 = 18446744073709551615n;
   var ONE_MIB = 1024 * 1024;
-  var TRUCK_POWERTRAINS = ["electric", "gas", "hybrid", "diesel"];
+  var TRUCK_POWERTRAINS = ["electric", "gas", "hybrid", "diesel", "2stroke"];
   var BASE = new exports_src.TestObjectSwiftKotlin().createBase();
   var POWERTRAINS2 = ["electric", "gas", "hybrid"];
   var WEIRD_NUMBERS = [0 /* A */, 32 /* B */, 64 /* C */];
@@ -9527,6 +9665,11 @@ line 2\r
         testObject.optionalEnumPlusOne = value;
         expect(Object.is(testObject.optionalEnumPlusOne, value)).to.equal(true);
       },
+      "optionalEnumPlusOne roundtrips '2stroke'": (testObject) => {
+        const value = TRUCK_POWERTRAINS[4];
+        testObject.optionalEnumPlusOne = value;
+        expect(Object.is(testObject.optionalEnumPlusOne, value)).to.equal(true);
+      },
       "optionalEnumPlusOne roundtrips undefined": (testObject) => {
         testObject.optionalEnumPlusOne = "diesel";
         testObject.optionalEnumPlusOne = undefined;
@@ -9546,6 +9689,42 @@ line 2\r
         expect(() => {
           testObject.optionalEnum = "diesel";
         }).to.throw(`${testObject.constructor.name}.optionalEnum: Cannot convert "diesel" to enum Powertrain - invalid value!`);
+      },
+      "optionalEnumPlusOne setter throws for the native case name of '2stroke'": (testObject) => {
+        expect(() => {
+          testObject.optionalEnumPlusOne = "_2stroke";
+        }).to.throw(`${testObject.constructor.name}.optionalEnumPlusOne: Cannot convert "_2stroke" to enum TruckPowertrain - invalid value!`);
+      }
+    }),
+    ...namedCases("Generated enum string helpers", {
+      "parseTruckPowertrain(...) parses every member": () => {
+        const testObject = new exports_src.TestObjectSwiftKotlin;
+        for (const powertrain of TRUCK_POWERTRAINS) {
+          expect(Object.is(testObject.parseTruckPowertrain(powertrain), powertrain), powertrain).to.equal(true);
+        }
+      },
+      "parseTruckPowertrain(...) returns undefined for the native case name": () => {
+        const testObject = new exports_src.TestObjectSwiftKotlin;
+        expect(testObject.parseTruckPowertrain("_2stroke")).to.equal(undefined);
+      },
+      "stringifyTruckPowertrain(...) returns the JS value of every member": () => {
+        const testObject = new exports_src.TestObjectSwiftKotlin;
+        for (const powertrain of TRUCK_POWERTRAINS) {
+          expect(Object.is(testObject.stringifyTruckPowertrain(powertrain), powertrain), powertrain).to.equal(true);
+        }
+      }
+    }),
+    ...namedCases("String-union enum or null", {
+      "bouncePowertrainOrNull(...) bounces null": () => {
+        const testObject = new exports_src.TestObjectSwiftKotlin;
+        expect(testObject.bouncePowertrainOrNull(null)).to.equal(null);
+      },
+      "bouncePowertrainOrNull(...) bounces every member": () => {
+        const testObject = new exports_src.TestObjectSwiftKotlin;
+        const powertrains = ["electric", "gas", "hybrid"];
+        for (const powertrain of powertrains) {
+          expect(testObject.bouncePowertrainOrNull(powertrain), powertrain).to.equal(powertrain);
+        }
       }
     }),
     ...casesForTestObjects("Optional properties reject null", {
@@ -10508,6 +10687,7 @@ line 2\r
     "collections.Typed map edge cases / TestObjectCpp / bounceNullMap(...) rejects undefined values": cases4["Typed map edge cases / TestObjectCpp / bounceNullMap(...) rejects undefined values"],
     "collections.Typed map edge cases / TestObjectCpp / bounceOptionalMap(...) rejects null values": cases4["Typed map edge cases / TestObjectCpp / bounceOptionalMap(...) rejects null values"],
     "collections.Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) keeps 1,000 keys": cases4["Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) keeps 1,000 keys"],
+    "collections.Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) keeps unicode keys": cases4["Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) keeps unicode keys"],
     "collections.Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) rejects a number": cases4["Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) rejects a number"],
     "collections.Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) rejects a string value": cases4["Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) rejects a string value"],
     "collections.Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) returns {} for an empty map": cases4["Typed map edge cases / TestObjectCpp / bounceSimpleMap(...) returns {} for an empty map"],
@@ -10518,6 +10698,7 @@ line 2\r
     "collections.Typed map edge cases / TestObjectSwiftKotlin / bounceNullMap(...) rejects undefined values": cases4["Typed map edge cases / TestObjectSwiftKotlin / bounceNullMap(...) rejects undefined values"],
     "collections.Typed map edge cases / TestObjectSwiftKotlin / bounceOptionalMap(...) rejects null values": cases4["Typed map edge cases / TestObjectSwiftKotlin / bounceOptionalMap(...) rejects null values"],
     "collections.Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) keeps 1,000 keys": cases4["Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) keeps 1,000 keys"],
+    "collections.Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) keeps unicode keys": cases4["Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) keeps unicode keys"],
     "collections.Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) rejects a number": cases4["Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) rejects a number"],
     "collections.Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) rejects a string value": cases4["Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) rejects a string value"],
     "collections.Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) returns {} for an empty map": cases4["Typed map edge cases / TestObjectSwiftKotlin / bounceSimpleMap(...) returns {} for an empty map"],
@@ -10678,6 +10859,34 @@ line 2\r
     "data.Struct values / TestObjectSwiftKotlin / sumUpAllPassengers(...) adds no separator for one passenger": cases5["Struct values / TestObjectSwiftKotlin / sumUpAllPassengers(...) adds no separator for one passenger"],
     "data.Struct values / TestObjectSwiftKotlin / sumUpAllPassengers(...) returns an empty string for no cars": cases5["Struct values / TestObjectSwiftKotlin / sumUpAllPassengers(...) returns an empty string for no cars"],
     "data.Struct values / TestObjectSwiftKotlin / sumUpAllPassengers(...) returns an empty string without passengers": cases5["Struct values / TestObjectSwiftKotlin / sumUpAllPassengers(...) returns an empty string without passengers"],
+    "data.Unsigned containers / TestObjectCpp / bounceNestedUnsignedArray(...) preserves every level": cases5["Unsigned containers / TestObjectCpp / bounceNestedUnsignedArray(...) preserves every level"],
+    "data.Unsigned containers / TestObjectCpp / bounceNestedUnsignedArrayAsync(...) resolves every level": cases5["Unsigned containers / TestObjectCpp / bounceNestedUnsignedArrayAsync(...) resolves every level"],
+    "data.Unsigned containers / TestObjectCpp / bounceOptionalUnsignedArray(...) preserves a missing and a present array": cases5["Unsigned containers / TestObjectCpp / bounceOptionalUnsignedArray(...) preserves a missing and a present array"],
+    "data.Unsigned containers / TestObjectCpp / bounceUnsignedArray(...) preserves all 64 bits": cases5["Unsigned containers / TestObjectCpp / bounceUnsignedArray(...) preserves all 64 bits"],
+    "data.Unsigned containers / TestObjectCpp / bounceUnsignedArrayAsync(...) resolves all 64 bits": cases5["Unsigned containers / TestObjectCpp / bounceUnsignedArrayAsync(...) resolves all 64 bits"],
+    "data.Unsigned containers / TestObjectCpp / bounceUnsignedArrayMap(...) preserves arrays of all 64 bits": cases5["Unsigned containers / TestObjectCpp / bounceUnsignedArrayMap(...) preserves arrays of all 64 bits"],
+    "data.Unsigned containers / TestObjectCpp / bounceUnsignedArrayVariant(...) preserves arrays and strings": cases5["Unsigned containers / TestObjectCpp / bounceUnsignedArrayVariant(...) preserves arrays and strings"],
+    "data.Unsigned containers / TestObjectCpp / bounceUnsignedAsync(...) resolves all 64 bits": cases5["Unsigned containers / TestObjectCpp / bounceUnsignedAsync(...) resolves all 64 bits"],
+    "data.Unsigned containers / TestObjectCpp / bounceUnsignedMap(...) preserves all 64 bits": cases5["Unsigned containers / TestObjectCpp / bounceUnsignedMap(...) preserves all 64 bits"],
+    "data.Unsigned containers / TestObjectCpp / bounceUnsignedVariant(...) preserves all 64 bits and strings": cases5["Unsigned containers / TestObjectCpp / bounceUnsignedVariant(...) preserves all 64 bits and strings"],
+    "data.Unsigned containers / TestObjectCpp / callNestedUnsignedArrayCallback(...) passes every level to JS and back": cases5["Unsigned containers / TestObjectCpp / callNestedUnsignedArrayCallback(...) passes every level to JS and back"],
+    "data.Unsigned containers / TestObjectCpp / callUnsignedArrayCallback(...) passes all 64 bits to JS and back": cases5["Unsigned containers / TestObjectCpp / callUnsignedArrayCallback(...) passes all 64 bits to JS and back"],
+    "data.Unsigned containers / TestObjectCpp / callUnsignedArrayCallbackAsync(...) resolves the JS array": cases5["Unsigned containers / TestObjectCpp / callUnsignedArrayCallbackAsync(...) resolves the JS array"],
+    "data.Unsigned containers / TestObjectCpp / callUnsignedCallbackAsync(...) resolves the JS result": cases5["Unsigned containers / TestObjectCpp / callUnsignedCallbackAsync(...) resolves the JS result"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceNestedUnsignedArray(...) preserves every level": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceNestedUnsignedArray(...) preserves every level"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceNestedUnsignedArrayAsync(...) resolves every level": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceNestedUnsignedArrayAsync(...) resolves every level"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceOptionalUnsignedArray(...) preserves a missing and a present array": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceOptionalUnsignedArray(...) preserves a missing and a present array"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArray(...) preserves all 64 bits": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArray(...) preserves all 64 bits"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArrayAsync(...) resolves all 64 bits": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArrayAsync(...) resolves all 64 bits"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArrayMap(...) preserves arrays of all 64 bits": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArrayMap(...) preserves arrays of all 64 bits"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArrayVariant(...) preserves arrays and strings": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedArrayVariant(...) preserves arrays and strings"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedAsync(...) resolves all 64 bits": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedAsync(...) resolves all 64 bits"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedMap(...) preserves all 64 bits": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedMap(...) preserves all 64 bits"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedVariant(...) preserves all 64 bits and strings": cases5["Unsigned containers / TestObjectSwiftKotlin / bounceUnsignedVariant(...) preserves all 64 bits and strings"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / callNestedUnsignedArrayCallback(...) passes every level to JS and back": cases5["Unsigned containers / TestObjectSwiftKotlin / callNestedUnsignedArrayCallback(...) passes every level to JS and back"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / callUnsignedArrayCallback(...) passes all 64 bits to JS and back": cases5["Unsigned containers / TestObjectSwiftKotlin / callUnsignedArrayCallback(...) passes all 64 bits to JS and back"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / callUnsignedArrayCallbackAsync(...) resolves the JS array": cases5["Unsigned containers / TestObjectSwiftKotlin / callUnsignedArrayCallbackAsync(...) resolves the JS array"],
+    "data.Unsigned containers / TestObjectSwiftKotlin / callUnsignedCallbackAsync(...) resolves the JS result": cases5["Unsigned containers / TestObjectSwiftKotlin / callUnsignedCallbackAsync(...) resolves the JS result"],
     "data.Unsigned struct roundtrips / TestObjectCpp / roundtripUnsignedScalar preserves all 64 bits": cases5["Unsigned struct roundtrips / TestObjectCpp / roundtripUnsignedScalar preserves all 64 bits"],
     "data.Unsigned struct roundtrips / TestObjectCpp / roundtripUnsignedValues preserves values in containers and callbacks": cases5["Unsigned struct roundtrips / TestObjectCpp / roundtripUnsignedValues preserves values in containers and callbacks"],
     "data.Unsigned struct roundtrips / TestObjectSwiftKotlin / roundtripUnsignedScalar preserves all 64 bits": cases5["Unsigned struct roundtrips / TestObjectSwiftKotlin / roundtripUnsignedScalar preserves all 64 bits"],
@@ -10810,6 +11019,7 @@ line 2\r
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / both modules call JS callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / both modules call JS callbacks"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / both modules forward JS Promise rejections": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / both modules forward JS Promise rejections"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / both modules return native callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / both modules return native callbacks"],
+    "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / callback fields roundtrip through both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / callback fields roundtrip through both modules"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / callback properties keep their value": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / callback properties keep their value"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / Promises resolve from both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectCpp / Promises resolve from both modules"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules await callbacks with results": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules await callbacks with results"],
@@ -10818,6 +11028,7 @@ line 2\r
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules call JS callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules call JS callbacks"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules forward JS Promise rejections": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules forward JS Promise rejections"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules return native callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / both modules return native callbacks"],
+    "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / callback fields roundtrip through both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / callback fields roundtrip through both modules"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / callback properties keep their value": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / callback properties keep their value"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / Promises resolve from both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializations + TestObjectSwiftKotlin / Promises resolve from both modules"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules await callbacks with results": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules await callbacks with results"],
@@ -10826,6 +11037,7 @@ line 2\r
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules call JS callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules call JS callbacks"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules forward JS Promise rejections": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules forward JS Promise rejections"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules return native callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / both modules return native callbacks"],
+    "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / callback fields roundtrip through both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / callback fields roundtrip through both modules"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / callback properties keep their value": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / callback properties keep their value"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / Promises resolve from both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectCpp / Promises resolve from both modules"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules await callbacks with results": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules await callbacks with results"],
@@ -10834,6 +11046,7 @@ line 2\r
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules call JS callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules call JS callbacks"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules forward JS Promise rejections": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules forward JS Promise rejections"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules return native callbacks": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / both modules return native callbacks"],
+    "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / callback fields roundtrip through both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / callback fields roundtrip through both modules"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / callback properties keep their value": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / callback properties keep their value"],
     "interop.Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / Promises resolve from both modules": cases6["Promise and Callback specializations shared across modules / SharedSpecializationsCpp + TestObjectSwiftKotlin / Promises resolve from both modules"],
     'interop.SomeExternalObject / getValue() returns "Hello world!"': cases6['SomeExternalObject / getValue() returns "Hello world!"'],
@@ -10854,11 +11067,15 @@ line 2\r
     "interop.Subclasses of external HybridObjects / pass through APIs that take the base type": cases6["Subclasses of external HybridObjects / pass through APIs that take the base type"],
     "interop.Subclasses of external HybridObjects / read their own and inherited members": cases6["Subclasses of external HybridObjects / read their own and inherited members"],
     "interop.Swift values from a C++-only module / projects the external struct and enum into the consuming Swift module": cases6["Swift values from a C++-only module / projects the external struct and enum into the consuming Swift module"],
+    "memory.Memory / TestObjectCpp / awaitAndGetPromise(...) listeners can be destroyed on another thread after resolving": cases7["Memory / TestObjectCpp / awaitAndGetPromise(...) listeners can be destroyed on another thread after resolving"],
+    "memory.Memory / TestObjectCpp / awaitAndGetPromise(...) listeners can be destroyed on another thread while pending": cases7["Memory / TestObjectCpp / awaitAndGetPromise(...) listeners can be destroyed on another thread while pending"],
     "memory.Memory / TestObjectCpp / createNativeCallback(...) callbacks still work after gc()": cases7["Memory / TestObjectCpp / createNativeCallback(...) callbacks still work after gc()"],
     "memory.Memory / TestObjectCpp / dispose() calls optionalCallback one last time": cases7["Memory / TestObjectCpp / dispose() calls optionalCallback one last time"],
     "memory.Memory / TestObjectCpp / newTestObject() objects are reclaimed by JS GC": cases7["Memory / TestObjectCpp / newTestObject() objects are reclaimed by JS GC"],
     "memory.Memory / TestObjectCpp / newTestObject() objects are released by manual dispose()": cases7["Memory / TestObjectCpp / newTestObject() objects are released by manual dispose()"],
     "memory.Memory / TestObjectCpp / NitroModules.updateMemorySize(obj) updates external memory pressure": cases7["Memory / TestObjectCpp / NitroModules.updateMemorySize(obj) updates external memory pressure"],
+    "memory.Memory / TestObjectSwiftKotlin / awaitAndGetPromise(...) listeners can be destroyed on another thread after resolving": cases7["Memory / TestObjectSwiftKotlin / awaitAndGetPromise(...) listeners can be destroyed on another thread after resolving"],
+    "memory.Memory / TestObjectSwiftKotlin / awaitAndGetPromise(...) listeners can be destroyed on another thread while pending": cases7["Memory / TestObjectSwiftKotlin / awaitAndGetPromise(...) listeners can be destroyed on another thread while pending"],
     "memory.Memory / TestObjectSwiftKotlin / createNativeCallback(...) callbacks still work after gc()": cases7["Memory / TestObjectSwiftKotlin / createNativeCallback(...) callbacks still work after gc()"],
     "memory.Memory / TestObjectSwiftKotlin / dispose() calls optionalCallback one last time": cases7["Memory / TestObjectSwiftKotlin / dispose() calls optionalCallback one last time"],
     "memory.Memory / TestObjectSwiftKotlin / newTestObject() objects are reclaimed by JS GC": cases7["Memory / TestObjectSwiftKotlin / newTestObject() objects are reclaimed by JS GC"],
@@ -11232,6 +11449,9 @@ line 2\r
     "values.BigInt boundaries / TestObjectSwiftKotlin / uint64Value roundtrips UINT64_MAX": cases11["BigInt boundaries / TestObjectSwiftKotlin / uint64Value roundtrips UINT64_MAX"],
     "values.BigInt boundaries / TestObjectSwiftKotlin / uint64Value roundtrips values above INT64_MAX": cases11["BigInt boundaries / TestObjectSwiftKotlin / uint64Value roundtrips values above INT64_MAX"],
     "values.BigInt boundaries / TestObjectSwiftKotlin / uint64Value setter throws for UINT64_MAX + 1n": cases11["BigInt boundaries / TestObjectSwiftKotlin / uint64Value setter throws for UINT64_MAX + 1n"],
+    "values.Generated enum string helpers / parseTruckPowertrain(...) parses every member": cases11["Generated enum string helpers / parseTruckPowertrain(...) parses every member"],
+    "values.Generated enum string helpers / parseTruckPowertrain(...) returns undefined for the native case name": cases11["Generated enum string helpers / parseTruckPowertrain(...) returns undefined for the native case name"],
+    "values.Generated enum string helpers / stringifyTruckPowertrain(...) returns the JS value of every member": cases11["Generated enum string helpers / stringifyTruckPowertrain(...) returns the JS value of every member"],
     "values.is*/has* accessor naming / TestObjectCpp / hasBoolean is false": cases11["is*/has* accessor naming / TestObjectCpp / hasBoolean is false"],
     "values.is*/has* accessor naming / TestObjectCpp / hasBooleanWritable roundtrips": cases11["is*/has* accessor naming / TestObjectCpp / hasBooleanWritable roundtrips"],
     "values.is*/has* accessor naming / TestObjectCpp / isBoolean is false": cases11["is*/has* accessor naming / TestObjectCpp / isBoolean is false"],
@@ -11385,6 +11605,7 @@ line 2\r
     "values.optionalCallback getter / TestObjectSwiftKotlin / optionalCallback getter preserves the original JS function": cases11["optionalCallback getter / TestObjectSwiftKotlin / optionalCallback getter preserves the original JS function"],
     "values.optionalCallback getter / TestObjectSwiftKotlin / optionalCallback getter returns a function that calls the JS callback": cases11["optionalCallback getter / TestObjectSwiftKotlin / optionalCallback getter returns a function that calls the JS callback"],
     "values.optionalEnumPlusOne / TestObjectCpp / optionalEnum setter throws for the TruckPowertrain-only value": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnum setter throws for the TruckPowertrain-only value"],
+    "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips '2stroke'": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips '2stroke'"],
     "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips 'diesel'": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips 'diesel'"],
     "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips 'electric'": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips 'electric'"],
     "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips 'gas'": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips 'gas'"],
@@ -11392,7 +11613,9 @@ line 2\r
     "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips undefined": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne roundtrips undefined"],
     "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne setter is case-sensitive": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne setter is case-sensitive"],
     "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne setter throws for a value outside the union": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne setter throws for a value outside the union"],
+    "values.optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne setter throws for the native case name of '2stroke'": cases11["optionalEnumPlusOne / TestObjectCpp / optionalEnumPlusOne setter throws for the native case name of '2stroke'"],
     "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnum setter throws for the TruckPowertrain-only value": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnum setter throws for the TruckPowertrain-only value"],
+    "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips '2stroke'": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips '2stroke'"],
     "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips 'diesel'": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips 'diesel'"],
     "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips 'electric'": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips 'electric'"],
     "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips 'gas'": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips 'gas'"],
@@ -11400,6 +11623,7 @@ line 2\r
     "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips undefined": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne roundtrips undefined"],
     "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne setter is case-sensitive": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne setter is case-sensitive"],
     "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne setter throws for a value outside the union": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne setter throws for a value outside the union"],
+    "values.optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne setter throws for the native case name of '2stroke'": cases11["optionalEnumPlusOne / TestObjectSwiftKotlin / optionalEnumPlusOne setter throws for the native case name of '2stroke'"],
     "values.Primitive properties / TestObjectCpp / boolValue roundtrips": cases11["Primitive properties / TestObjectCpp / boolValue roundtrips"],
     "values.Primitive properties / TestObjectCpp / computedValue uses native getters and setters": cases11["Primitive properties / TestObjectCpp / computedValue uses native getters and setters"],
     "values.Primitive properties / TestObjectCpp / int64Value roundtrips a negative BigInt": cases11["Primitive properties / TestObjectCpp / int64Value roundtrips a negative BigInt"],
@@ -11436,6 +11660,8 @@ line 2\r
     "values.String edge cases / TestObjectSwiftKotlin / stringValue roundtrips emoji (surrogate pairs and ZWJ sequences)": cases11["String edge cases / TestObjectSwiftKotlin / stringValue roundtrips emoji (surrogate pairs and ZWJ sequences)"],
     "values.String edge cases / TestObjectSwiftKotlin / stringValue roundtrips multi-byte UTF-8 text": cases11["String edge cases / TestObjectSwiftKotlin / stringValue roundtrips multi-byte UTF-8 text"],
     "values.String edge cases / TestObjectSwiftKotlin / stringValue roundtrips newlines and tabs": cases11["String edge cases / TestObjectSwiftKotlin / stringValue roundtrips newlines and tabs"],
+    "values.String-union enum or null / bouncePowertrainOrNull(...) bounces every member": cases11["String-union enum or null / bouncePowertrainOrNull(...) bounces every member"],
+    "values.String-union enum or null / bouncePowertrainOrNull(...) bounces null": cases11["String-union enum or null / bouncePowertrainOrNull(...) bounces null"],
     "values.Variant edge cases / TestObjectCpp / bounceComplexVariant(...) accepts a number through AnyJSON": cases11["Variant edge cases / TestObjectCpp / bounceComplexVariant(...) accepts a number through AnyJSON"],
     "values.Variant edge cases / TestObjectCpp / bounceComplexVariant(...) falls back to an AnyJSON for a mismatching struct": cases11["Variant edge cases / TestObjectCpp / bounceComplexVariant(...) falls back to an AnyJSON for a mismatching struct"],
     "values.Variant edge cases / TestObjectCpp / bounceVariantUnionEnum(...) bounces every Powertrain": cases11["Variant edge cases / TestObjectCpp / bounceVariantUnionEnum(...) bounces every Powertrain"],
@@ -11603,4 +11829,4 @@ line 2\r
   });
 })();
 
-//# debugId=8C98B6A69AF2F6AF64756E2164756E21
+//# debugId=5AB2A050C573930E64756E2164756E21

@@ -23,6 +23,7 @@ function withTimeout(promise, ms) {
 
 async function runFile() {
   const addon = require(process.env.LNM_ADDON);
+  addon.installUpstreamGlobals();
   const results = {};
   try {
     loadBundle();
