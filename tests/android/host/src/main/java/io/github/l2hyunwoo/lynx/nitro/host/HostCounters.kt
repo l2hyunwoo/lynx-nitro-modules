@@ -19,7 +19,7 @@ data class HostCounters(
 
   companion object {
     init {
-      System.loadLibrary("HostCounters")
+      System.loadLibrary("HostTests")
     }
 
     fun now(): HostCounters = read().let { HostCounters(it[0], it[1], it[2], it[3], it[4]) }

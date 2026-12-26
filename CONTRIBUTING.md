@@ -38,7 +38,7 @@ bun install
 | `bun run test:supervisor` | Checks that the runner reports crashes, timeouts and wrong builds as failures |
 | `bun run test:fixture-table` | Checks which upstream tests are skipped on desktop |
 | `bun run test:ios --device <simulator>` | iOS probe, Nitro modules with static and dynamic linking, and the example app. Needs Xcode, XcodeGen and CocoaPods |
-| `bun run test:android` | Android probe on a connected device or emulator. Needs the Android SDK and NDK |
+| `ANDROID_SERIAL=<serial> bun run test:android` | Android probes, upstream's tests and the example app on that device or emulator. Needs JDK 17, the Android SDK and NDK |
 | `bun run test:packages` | Packs the npm packages into `build/packages/` and checks the files and manifests that an app gets |
 
 Each desktop suite writes its report and logs to `build/runs/`. CI uploads that folder when a job fails.

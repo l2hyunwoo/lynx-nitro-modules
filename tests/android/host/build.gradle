@@ -4,6 +4,20 @@ plugins {
   id 'org.jetbrains.kotlin.android'
 }
 
+def upstreamTests = file('../../upstream/test-runner/build')
+def upstreamBundle = layout.buildDirectory.dir('generated/upstream-tests')
+def prepareUpstreamTests = tasks.register('prepareUpstreamTests', Exec) {
+  inputs.files(new File(upstreamTests, 'runtime-tests.js'), file('../prepare-upstream-tests.mjs'))
+  outputs.dir(upstreamBundle)
+  commandLine 'node', file('../prepare-upstream-tests.mjs').path, upstreamBundle.get().asFile.path
+}
+def upstreamCases = tasks.register('copyUpstreamCases', Copy) {
+  from(upstreamTests) { include '*.json' }
+  from(file('../../shared')) { include 'known-failures.json' }
+  into layout.buildDirectory.dir('generated/upstream-cases')
+}
+tasks.named('preBuild') { dependsOn prepareUpstreamTests, upstreamCases }
+
 android {
   namespace 'io.github.l2hyunwoo.lynx.nitro.host'
   compileSdk 35
@@ -17,7 +31,7 @@ android {
     externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
   }
   // The tests run on a minified release build, so they also cover the library's R8 rules.
-  testBuildType 'release'
+  testBuildType findProperty('lynxNitro.testBuildType') ?: 'release'
   buildTypes {
     release {
       signingConfig signingConfigs.debug
@@ -27,7 +41,11 @@ android {
     }
   }
   externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
-  buildFeatures { prefab true }
+  buildFeatures {
+    prefab true
+    buildConfig true
+  }
+  sourceSets { androidTest { assets.srcDirs(upstreamBundle, layout.buildDirectory.dir('generated/upstream-cases')) } }
   packaging { jniLibs { pickFirsts += ['**/libc++_shared.so', '**/libfbjni.so'] } }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17

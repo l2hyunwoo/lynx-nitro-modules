@@ -35,10 +35,11 @@ fun <T> onMain(block: () -> T): T {
 
 /**
  * A background thread script. [body] is an async function body that may use `report(value)`; what it returns or throws
- * is reported as well.
+ * is reported as well. `host` is the [TestHost] of the script.
  */
 class Script(
   body: String,
+  val globals: UpstreamGlobals? = null,
 ) {
   val source =
     """
@@ -80,6 +81,14 @@ class TestHost(
 
   @LynxMethod fun source(): String = script.source
 
+  /** Runs on the JS thread, like every method that returns a value. */
+  @LynxMethod fun installGlobals(): Boolean {
+    script.globals!!.install()
+    return true
+  }
+
+  @LynxMethod fun asset(name: String): String = io.github.l2hyunwoo.lynx.nitro.host.asset(name)
+
   @LynxMethod fun report(message: String) = script.add(message)
 }
 
@@ -111,7 +120,11 @@ fun createView(
   }
 }
 
-private val template by lazy { instrumentation.context.assets.open("test.lynx.bundle").use { it.readBytes() } }
+private fun assetBytes(name: String) = instrumentation.context.assets.open(name).use { it.readBytes() }
+
+fun asset(name: String) = assetBytes(name).decodeToString()
+
+private val template by lazy { assetBytes("test.lynx.bundle") }
 
 fun LynxView.load() = onMain { renderTemplateWithBaseUrl(template, "", "test.lynx.bundle") }
 
