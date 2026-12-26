@@ -1,0 +1,12 @@
+pluginManagement {
+  repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+plugins {
+  // Includes every package in node_modules that has a lynx.lib.json.
+  id 'org.lynxsdk.lynx.library-settings' version '4.3.0'
+}
+dependencyResolutionManagement {
+  repositories { google(); mavenCentral() }
+}
+rootProject.name = 'lynx-nitro-example'
+include ':app'

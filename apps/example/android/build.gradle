@@ -1,0 +1,13 @@
+plugins {
+  id 'com.android.application' version '8.13.2' apply false
+  id 'com.android.library' version '8.13.2' apply false
+  id 'org.jetbrains.kotlin.android' version '2.2.21' apply false
+  // Adds the libraries to the app and starts them with LynxEnv.
+  id 'org.lynxsdk.lynx.library-build'
+}
+
+// tests/android builds the same modules under other project names, and Kotlin's incremental compiler cannot continue from
+// the output of another module name.
+subprojects {
+  if (name.startsWith('lynx_library_')) layout.buildDirectory = rootProject.layout.buildDirectory.dir(name)
+}
