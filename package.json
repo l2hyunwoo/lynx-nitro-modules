@@ -18,6 +18,7 @@
     "test:js:host": "bun run build:js && bun run --filter lynx-nitro-modules test:host",
     "test:rspeedy": "bun run build:js && bun run --filter lynx-nitro-modules test:rspeedy",
     "test:example": "bun run build:js && bun run specs:template && bun run --filter lynx-nitro-modules-example test",
+    "test:primjs": "bun run build:js && bun run specs:template && node tests/primjs/run.mjs",
     "build:desktop": "node tests/desktop/scripts/build.mjs",
     "test:desktop": "node tests/desktop/scripts/run.mjs",
     "test:desktop:asan": "node tests/desktop/scripts/run.mjs --build=asan",

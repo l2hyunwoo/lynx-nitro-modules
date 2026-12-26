@@ -1,9 +1,9 @@
 // Builds the app and the template module's C++ code, then runs the background script of the bundle in Node.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { buildDesktop } from '../../../tests/desktop/scripts/build.mjs'
+import { buildBundle } from './bundle.mjs'
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const app = join(root, 'apps/example')
@@ -28,13 +28,6 @@ function buildAddon() {
     `-DEXTRA_SOURCES=${sources.join(';')}`, `-DCMAKE_CXX_FLAGS=${includes.map((path) => `-I"${path}"`).join(' ')}`)
   cmake('--build', out, '-j', '6')
   return join(out, 'lynx_nitro_desktop.node')
-}
-
-function buildBundle() {
-  // In debug mode rspeedy also writes the script of each thread.
-  execFileSync('bun', ['run', 'build'], { cwd: app, stdio: 'inherit', env: { ...process.env, DEBUG: 'rspeedy' } })
-  const dir = join(app, 'dist/.lynx/main')
-  return join(dir, readdirSync(dir).find((file) => /^background.*\.js$/.test(file)))
 }
 
 const env = { ...process.env, LNM_ADDON: buildAddon(), LNM_BUNDLE: buildBundle() }
