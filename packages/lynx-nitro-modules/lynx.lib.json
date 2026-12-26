@@ -1,5 +1,8 @@
 {
   "platforms": {
+    "android": {
+      "packageName": "io.github.l2hyunwoo.lynx.nitro"
+    },
     "ios": {
       "sourceDir": "ios/src",
       "podspecPath": "NitroModules.podspec",

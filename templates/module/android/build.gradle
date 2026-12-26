@@ -5,12 +5,17 @@ plugins {
 
 apply from: '../nitrogen/generated/android/NitroExample+autolinking.gradle'
 
+// An app can limit the ABIs of all Nitro libraries with this Gradle property. lynx-nitro-modules reads it too.
+def abis = rootProject.findProperty('lynxNitro.abis')
+
 android {
   namespace 'com.margelo.nitro.example'
   compileSdk 35
+  ndkVersion '27.1.12297006'
 
   defaultConfig {
     minSdk 24
+    if (abis) ndk { abiFilters(*abis.split(',')) }
     externalNativeBuild {
       cmake {
         arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
@@ -31,5 +36,7 @@ android {
 }
 
 dependencies {
-  implementation project(':lynx-nitro-modules')
+  // Lynx's autolinking gives the project this name.
+  implementation project(':lynx_library_lynx_nitro_modules')
+  compileOnly 'org.lynxsdk.lynx:lynx:4.3.0'
 }
