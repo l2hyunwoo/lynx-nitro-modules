@@ -1,0 +1,38 @@
+// Upstream's nitro-test fixture, built from its unmodified Nitrogen output.
+plugins {
+  id 'com.android.library'
+  id 'org.jetbrains.kotlin.android'
+}
+
+def upstream = file('../../upstream/nitro-test')
+
+android {
+  namespace 'com.margelo.nitro.test'
+  compileSdk 35
+  ndkVersion '27.1.12297006'
+  defaultConfig {
+    minSdk 26
+    externalNativeBuild {
+      cmake {
+        arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+        abiFilters(*rootProject.property('lynxNitro.abis').split(','))
+      }
+    }
+  }
+  externalNativeBuild { cmake { path 'CMakeLists.txt' } }
+  buildFeatures { prefab true }
+  packaging { jniLibs { excludes += ['**/libc++_shared.so', '**/libfbjni.so', '**/libNitroModules.so', '**/libNitroTestExternal.so'] } }
+  sourceSets { main { java.srcDirs += [new File(upstream, 'android/src/main/java')] } }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+}
+apply from: new File(upstream, 'nitrogen/generated/android/NitroTest+autolinking.gradle')
+
+dependencies {
+  api project(':lynx-nitro-modules')
+  api project(':nitro-test-external')
+  implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+}

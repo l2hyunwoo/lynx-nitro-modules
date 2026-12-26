@@ -1,0 +1,111 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+plugins {
+  id 'com.android.library'
+  id 'org.jetbrains.kotlin.android'
+}
+
+def option = { String name, Object fallback -> rootProject.findProperty("lynxNitro.${name}") ?: fallback }
+def abis = option('abis', 'armeabi-v7a,arm64-v8a,x86,x86_64').toString().split(',')
+
+// The npm package ships the prepared sources; a repository checkout prepares them from its pinned dependencies.
+def isCheckout = file('prepare-sources.mjs').exists()
+def sourcesRoot = isCheckout ? layout.buildDirectory.dir('generated/nitro-sources').get().asFile : file('vendor')
+def nitroNative = new File(sourcesRoot, 'patched/nitro-core/native')
+def prefabHeaders = layout.buildDirectory.dir('generated/prefab-headers')
+
+def prepareSources = tasks.register('prepareNitroSources', Exec) {
+  enabled = isCheckout
+  commandLine 'node', file('prepare-sources.mjs').path, sourcesRoot.path
+  doFirst {
+    if (!file('../../../third_party/node-api-jsi/src').isDirectory()) {
+      throw new GradleException('third_party/node-api-jsi is empty. Run `git submodule update --init`.')
+    }
+  }
+}
+
+def prepareHeaders = tasks.register('prepareNitroHeaders', Sync) {
+  dependsOn prepareSources
+  from(new File(nitroNative, 'cpp/include')) { include '**/*.hpp' }
+  from(new File(nitroNative, 'android/src/main/cpp')) {
+    include '**/*.hpp'
+    eachFile { path = "NitroModules/${name}" }
+  }
+  from(new File(sourcesRoot, 'jsi')) {
+    include 'jsi/*.h'
+    exclude 'jsi/JSIDynamic.h' // needs folly
+  }
+  includeEmptyDirs = false
+  duplicatesStrategy = DuplicatesStrategy.FAIL
+  into prefabHeaders
+}
+
+android {
+  // The view code that Nitrogen generates imports com.margelo.nitro.R, which only this namespace provides.
+  namespace 'com.margelo.nitro'
+  compileSdk option('compileSdk', 35).toInteger()
+  ndkVersion option('ndkVersion', '27.1.12297006').toString()
+
+  defaultConfig {
+    minSdk option('minSdk', 24).toInteger()
+    consumerProguardFiles 'consumer-rules.pro', new File(nitroNative, 'android/src/main/consumer-rules.pro')
+    externalNativeBuild {
+      cmake {
+        arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON', "-DSOURCES_ROOT=${sourcesRoot}"
+        targets 'NitroModules'
+        abiFilters(*abis)
+      }
+    }
+  }
+  externalNativeBuild { cmake { path 'CMakeLists.txt' } }
+  buildFeatures {
+    prefab true
+    prefabPublishing true
+  }
+  prefab { NitroModules { headers prefabHeaders.get().asFile.path } }
+  // Every AAR that uses fbjni or the shared STL would bring its own copy.
+  packaging { jniLibs { excludes += ['**/libc++_shared.so', '**/libfbjni.so'] } }
+  sourceSets { main { java.srcDirs += [new File(nitroNative, 'android/src/main/java')] } }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+  api 'com.facebook.fbjni:fbjni:0.7.0'
+  api 'com.facebook.yoga:proguard-annotations:1.19.0'
+  api 'androidx.annotation:annotation:1.8.1'
+  implementation 'com.facebook.soloader:nativeloader:0.12.1'
+  api 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+  // Only compiles AnyJSON+Serialization.kt. Modules that call AnyJSON.encode/decode add it themselves.
+  compileOnly 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1'
+}
+
+// Nitrogen's CMake calls find_package(nitro-core). The Android Gradle Plugin names a prefab package after its Gradle
+// project without a way to change it, and Lynx's autolinking picks that project name. So the files that carry the
+// package name are edited: AGP's publications, which modules in the same build read, and prefab.json in the AAR.
+def setPackageName = { File json, Closure edit ->
+  def content = new JsonSlurper().parse(json)
+  edit(content)
+  json.text = JsonOutput.toJson(content)
+}
+def renamePublications = { String kind ->
+  def files = layout.buildDirectory.dir("intermediates/${kind}/prefab_publication.json").get().asFile.listFiles()
+  if (!files) throw new GradleException("The Android Gradle Plugin did not write a prefab publication to ${kind}.")
+  files.each { file -> setPackageName(file) { it.packageInfo.packageName = 'nitro-core' } }
+}
+// Android Studio syncs with this publication before the library is built.
+afterEvaluate { renamePublications('prefab_package_header_only') }
+tasks.configureEach { task ->
+  if (task.name == 'preBuild' || task.name.startsWith('prefab') || task.name.startsWith('configureCMake')) {
+    task.dependsOn prepareHeaders
+  }
+  if (task.name ==~ /prefab.+ConfigurePackage/) {
+    task.doLast { renamePublications('prefab_package_configuration') }
+  } else if (task.name ==~ /prefab.+Package/) {
+    task.doLast { setPackageName(new File(task.outputDirectory.get().asFile, 'prefab.json')) { it.name = 'nitro-core' } }
+  }
+}

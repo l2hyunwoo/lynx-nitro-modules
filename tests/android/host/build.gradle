@@ -1,0 +1,42 @@
+// Lynx app that runs Nitro modules built from upstream's fixtures.
+plugins {
+  id 'com.android.application'
+  id 'org.jetbrains.kotlin.android'
+}
+
+android {
+  namespace 'io.github.l2hyunwoo.lynx.nitro.host'
+  compileSdk 35
+  ndkVersion '27.1.12297006'
+  defaultConfig {
+    applicationId 'io.github.l2hyunwoo.lynx.nitro.host'
+    minSdk 26
+    targetSdk 35
+    testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    ndk { abiFilters(*rootProject.property('lynxNitro.abis').split(',')) }
+  }
+  // The tests run on a minified release build, so they also cover the library's R8 rules.
+  testBuildType 'release'
+  buildTypes {
+    release {
+      signingConfig signingConfigs.debug
+      minifyEnabled true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+      testProguardFiles 'test-proguard-rules.pro'
+    }
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+  implementation project(':nitro-test')
+  implementation 'org.lynxsdk.lynx:lynx:4.3.0'
+  implementation 'org.lynxsdk.lynx:lynx-jssdk:4.3.0'
+  implementation 'org.lynxsdk.lynx:primjs:4.3.0'
+  androidTestImplementation 'androidx.test:runner:1.6.2'
+  androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

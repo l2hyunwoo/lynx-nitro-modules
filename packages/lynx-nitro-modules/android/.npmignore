@@ -1,0 +1,4 @@
+# Replaces .gitignore for the npm package, which needs vendor/.
+.cxx/
+build/
+/prepare-sources.mjs
