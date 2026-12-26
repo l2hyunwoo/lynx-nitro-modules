@@ -1,0 +1,4 @@
+# libc++abi is not built with ThreadSanitizer, so the atomic reference count of std::exception_ptr looks like a race.
+race:^__cxa_decrement_exception_refcount$
+# libc++ is not built with it either, so the reference count of the state that a promise shares with its future looks like a race.
+race:^std::__1::promise<void>::~promise()$

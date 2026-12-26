@@ -18,7 +18,7 @@ Build output, logs and test reports go to `build/`, which is not committed.
 
 ## Setup
 
-You need macOS, Node 22, [Bun](https://bun.sh) 1.4 or later, CMake and Ninja.
+You need macOS or Linux, Node 22, [Bun](https://bun.sh) 1.4 or later, CMake and Ninja. On Linux you also need clang and libc++ (`clang`, `libclang-rt-dev`, `libc++-dev`, `libc++abi-dev`); set `CXX` to use a specific clang.
 
 ```sh
 git submodule update --init
@@ -31,12 +31,13 @@ bun install
 |---|---|
 | `bun run test:desktop --selection full` | All desktop suites. Use `--suite <name>` for one suite |
 | `bun run test:desktop:asan --selection full` | The same suites with AddressSanitizer |
+| `bun run test:desktop:tsan --selection full` | The same suites with ThreadSanitizer. CI runs this on Linux |
 | `bun run test:supervisor` | Checks that the runner reports crashes, timeouts and wrong builds as failures |
 | `bun run test:fixture-table` | Checks which upstream tests are skipped on desktop |
 | `bun run test:ios` | iOS probe on a simulator. Needs Xcode, XcodeGen and CocoaPods |
 | `bun run test:android` | Android probe on a connected device or emulator. Needs the Android SDK and NDK |
 
-Each desktop suite writes its report and logs to `build/runs/`.
+Each desktop suite writes its report and logs to `build/runs/`. CI uploads that folder when a job fails.
 
 ## Patches
 

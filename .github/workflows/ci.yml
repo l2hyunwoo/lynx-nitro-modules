@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  pull_request:
+    paths-ignore: ['**.md', LICENSE]
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', LICENSE]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: 22
+  BUN_VERSION: 1.5.0
+
+jobs:
+  linux:
+    name: linux ${{ matrix.build }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [debug, asan, tsan]
+    env:
+      CXX: clang++-18
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: sudo apt-get update && sudo apt-get install -y ninja-build ccache clang-18 libclang-rt-18-dev libc++-18-dev libc++abi-18-dev
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/ccache
+          key: ccache-linux-${{ matrix.build }}-${{ github.sha }}
+          restore-keys: ccache-linux-${{ matrix.build }}-
+      - run: bun install --frozen-lockfile
+      - name: Desktop suites
+        run: node tests/desktop/scripts/run.mjs --build=${{ matrix.build }} --selection full
+      - name: Desktop runner checks
+        if: ${{ !cancelled() && matrix.build == 'debug' }}
+        run: bun run test:supervisor && bun run test:fixture-table
+      - name: Desktop release build
+        if: ${{ !cancelled() && matrix.build == 'debug' }}
+        run: bun run test:desktop:release
+      - name: Type checks
+        if: ${{ !cancelled() && matrix.build == 'debug' }}
+        run: bun run typecheck
+      - name: JavaScript package
+        if: ${{ !cancelled() && matrix.build == 'debug' }}
+        run: bun run test:js && bun run test:js:host && bun run test:rspeedy
+      - name: Module template and example app
+        if: ${{ !cancelled() && matrix.build == 'debug' }}
+        run: bun run test:example
+      - run: ccache --show-stats
+        if: ${{ !cancelled() }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: runs-linux-${{ matrix.build }}
+          path: build/runs
+          retention-days: 7
+
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      CMAKE_CXX_COMPILER_LAUNCHER: ccache
+      CCACHE_DIR: ${{ github.workspace }}/.cache/ccache
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - run: brew install ninja ccache
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/ccache
+          key: ccache-macos-${{ github.sha }}
+          restore-keys: ccache-macos-
+      - run: bun install --frozen-lockfile
+      - name: Desktop suites
+        run: bun run test:desktop --selection full
+      - name: Desktop suites (AddressSanitizer)
+        if: ${{ !cancelled() }}
+        run: bun run test:desktop:asan --selection full
+      - name: Desktop runner checks
+        if: ${{ !cancelled() }}
+        run: bun run test:supervisor && bun run test:fixture-table
+      - name: Desktop release build
+        if: ${{ !cancelled() }}
+        run: bun run test:desktop:release
+      - name: JavaScript package and example app
+        if: ${{ !cancelled() }}
+        run: bun run typecheck && bun run test:js && bun run test:js:host && bun run test:rspeedy && bun run test:example
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
+        with:
+          name: runs-macos
+          path: build/runs
+          retention-days: 7

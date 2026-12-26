@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { judgeCases } from '../suites/known-failures.cjs';
 import { buildDesktop } from './build.mjs';
-import { supervise } from './supervisor.mjs';
+import { supervise, threadReports } from './supervisor.mjs';
 
 const root = new URL('../../../', import.meta.url).pathname;
 const base = join(root, 'build/runs', `supervisor-${Date.now()}`);
@@ -20,6 +20,8 @@ const cases = {
   timeout: { build: 'debug', deadline_s: 1, args: inline('setInterval(() => {}, 1000)'), expect: { exit_cause: 'timeout', passed: false } },
   crash: { build: 'debug', args: inline(`${writeReport({ build_probe: 'debug', passed: true })}; process.kill(process.pid, 'SIGSEGV')`), expect: { exit_cause: 'crash', passed: false } },
   sanitizer: { build: 'debug', args: inline(`${writeReport({ build_probe: 'debug', passed: true })}; console.error('==1==ERROR: AddressSanitizer: heap-use-after-free')`), expect: { exit_cause: 'sanitizer', passed: false } },
+  // ThreadSanitizer exits with 0 here, even after a fatal signal.
+  'thread-sanitizer': { build: 'debug', args: inline(`${writeReport({ build_probe: 'debug', passed: true })}; console.error('==1==ERROR: ThreadSanitizer: FPE on unknown address')`), expect: { exit_cause: 'sanitizer', passed: false } },
   'report-failed': { build: 'debug', args: inline(writeReport({ build_probe: 'debug', passed: false })), expect: { exit_cause: 'completed', passed: false } },
 };
 
@@ -62,6 +64,23 @@ for (const [name, cases, known, expected] of judgements) {
   const problems = judgeCases(cases, known);
   assert.equal(problems.length, expected ? 1 : 0, `${name}: ${problems}`);
   if (expected) assert.match(problems[0], expected, name);
+}
+// ThreadSanitizer reports count unless both accesses are in Node itself.
+const stack = (title, ...frames) => [`  ${title} at 0x1 by thread T1:`, '    #0 free <null> (libclang_rt.tsan-x86_64.so+0x1)', ...frames.map((frame, i) => `    #${i + 1} ${frame}`), ''].join('\n');
+const race = (...stacks) => ['==================', 'WARNING: ThreadSanitizer: data race (pid=1)', stacks.join('\n'), 'SUMMARY: ThreadSanitizer: data race', '=================='].join('\n');
+const node = 'v8::internal::Job::Run() <null> (node+0x1)';
+const own = 'lynxnitro::HostDispatcher::pending() HostDispatcher.cpp:1 (lynx_nitro_desktop.node+0x1)';
+const reports = [
+  ['both in Node', race(stack('Write of size 8', node), stack('Previous read of size 8', node, own)), 0, 1],
+  ['write in the addon', race(stack('Write of size 8', own, node), stack('Previous read of size 8', node)), 1, 0],
+  ['read in the addon', race(stack('Atomic read of size 1', node), stack('Previous write of size 8', own, node)), 1, 0],
+  ['unknown stack', race(stack('Write of size 8', node), '  Previous read of size 8 at 0x1 by thread T2:\n    [failed to restore the stack]\n'), 1, 0],
+  ['another kind', 'WARNING: ThreadSanitizer: lock-order-inversion (potential deadlock) (pid=1)\n', 1, 0],
+  ['two reports', `${race(stack('Write of size 8', node), stack('Previous read of size 8', node))}\n${race(stack('Write of size 8', own), stack('Previous read of size 8', own))}`, 1, 1],
+];
+for (const [name, stderr, counted, ignored] of reports) {
+  const judged = threadReports(stderr);
+  assert.deepEqual([judged.counted.length, judged.ignored], [counted, ignored], name);
 }
 console.log(JSON.stringify(results, null, 2));
 console.log(`known-failure judgements passed: ${judgements.length}`);
