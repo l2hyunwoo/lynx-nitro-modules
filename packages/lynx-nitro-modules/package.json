@@ -20,6 +20,10 @@
       "types": "./lib/rspeedy.d.ts",
       "default": "./lib/rspeedy.js"
     },
+    "./view": {
+      "types": "./lib/view.d.ts",
+      "default": "./lib/view.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -39,10 +43,18 @@
     "nitro-core": "1.0.0-nightly.145.g8bde43445887"
   },
   "peerDependencies": {
-    "@lynx-js/rspeedy": ">=0.19.0"
+    "@lynx-js/react": ">=0.130.0",
+    "@lynx-js/rspeedy": ">=0.19.0",
+    "@lynx-js/types": "*"
   },
   "peerDependenciesMeta": {
+    "@lynx-js/react": {
+      "optional": true
+    },
     "@lynx-js/rspeedy": {
+      "optional": true
+    },
+    "@lynx-js/types": {
       "optional": true
     }
   },

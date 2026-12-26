@@ -6,5 +6,5 @@ import { bundle } from './bundle.mjs'
 const files = readdirSync(new URL('app/nitro-0/', import.meta.url))
 await bundle('nitro-0', {
   entries: Object.fromEntries(files.map((file) => [file.replace('.js', ''), `./nitro-0/${file}`])),
-  plugins: [pluginLynxNitro({ reactNativeModules: true })],
+  plugins: [pluginLynxNitro()],
 })

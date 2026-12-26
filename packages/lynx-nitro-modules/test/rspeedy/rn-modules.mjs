@@ -41,7 +41,7 @@ const reactNative = join(project, 'react-native.js')
 writeFileSync(reactNative, 'export const Platform = {}, AppState = {}, NativeModules = {}, Appearance = {}, TurboModuleRegistry = {}\n')
 const { app } = await bundle(name, {
   entries: { app: entry },
-  plugins: [pluginLynxNitro({ reactNativeModules: true })],
+  plugins: [pluginLynxNitro()],
   resolve: flag === '--alias-react-native' ? { alias: { 'react-native$': reactNative } } : {},
 })
 console.log(app.background.path)

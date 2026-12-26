@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { buildDesktop } from '../../../../tests/desktop/scripts/build.mjs'
 
-const tests = ['bundle.test.mjs', 'rn-modules.test.mjs'].map((name) => fileURLToPath(new URL(name, import.meta.url)))
+const tests = ['bundle.test.mjs', 'rn-modules.test.mjs', 'view.test.mjs'].map((name) => fileURLToPath(new URL(name, import.meta.url)))
 
 const { status } = spawnSync(process.execPath, ['--test', ...tests], {
   stdio: 'inherit',

@@ -2,18 +2,6 @@ import type { RsbuildPlugin } from '@lynx-js/rspeedy'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-export interface LynxNitroPluginOptions {
-  /**
-   * Lets the app import Nitro modules that were published for React Native.
-   *
-   * `react-native-nitro-modules` resolves to `lynx-nitro-modules`. The build fails with an explanation when a module
-   * also needs `react-native`, or when its generated code is for Nitro 0.x. To support the few `react-native` APIs a
-   * module uses, set `resolve.alias['react-native$']` to your own replacement.
-   * @default false
-   */
-  reactNativeModules?: boolean
-}
-
 const entry = (name: string) => fileURLToPath(new URL(name, import.meta.url))
 
 function buildError(...lines: string[]): Error {
@@ -52,16 +40,20 @@ function usesNitro0(file: string): boolean {
  *
  * ReactLynx evaluates a module on the main thread too when rendering needs it. Nitro is not installed there,
  * and `nitro-core` throws while it is being imported. `lynx-nitro-modules` throws only when it is used.
+ *
+ * `react-native-nitro-modules` resolves to `lynx-nitro-modules` too, because the code that Nitrogen generates for views
+ * imports it. That also lets an app use Nitro modules that were published for React Native. The build fails with an
+ * explanation when such a module needs `react-native`, or when its generated code is for Nitro 0.x. To support the few
+ * `react-native` APIs a module uses, set `resolve.alias['react-native$']` to your own replacement.
  */
-export function pluginLynxNitro({ reactNativeModules = false }: LynxNitroPluginOptions = {}): RsbuildPlugin {
+export function pluginLynxNitro(): RsbuildPlugin {
   return {
     name: 'lynx-nitro-modules',
     setup(api) {
       api.modifyBundlerChain((chain) => {
         chain.resolve.alias.set('nitro-core', entry('index.js'))
-        if (reactNativeModules) chain.resolve.alias.set('react-native-nitro-modules', entry('react-native.js'))
+        chain.resolve.alias.set('react-native-nitro-modules', entry('react-native.js'))
       })
-      if (!reactNativeModules) return
 
       api.resolve(({ resolveData, compiler }) => {
         const { request } = resolveData
