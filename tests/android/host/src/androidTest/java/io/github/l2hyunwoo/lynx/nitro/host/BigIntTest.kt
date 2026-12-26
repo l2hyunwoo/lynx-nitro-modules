@@ -12,7 +12,7 @@ class BigIntTest {
     property: String,
     value: String,
   ): Any {
-    HostApp.loadModules()
+    loadModules()
     val script =
       Script(
         """

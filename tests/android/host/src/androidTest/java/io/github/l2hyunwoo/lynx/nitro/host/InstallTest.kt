@@ -27,7 +27,7 @@ class InstallTest {
 
   @Before
   fun setUp() {
-    HostApp.loadModules()
+    loadModules()
     before = HostCounters.now()
   }
 
