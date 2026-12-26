@@ -1,0 +1,37 @@
+name: Example
+options:
+  projectFormat: xcode15_0 # CocoaPods 1.15 cannot read newer project formats
+  bundleIdPrefix: io.github.l2hyunwoo.lynx.nitro
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  Example:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - path: ../dist/main.lynx.bundle
+        buildPhase: resources
+    settings:
+      base:
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        SWIFT_OBJC_BRIDGING_HEADER: App/Bridging.h
+  ExampleTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Example
+schemes:
+  Example:
+    build:
+      targets:
+        Example: all
+        ExampleTests: [test]
+    test:
+      targets: [ExampleTests]

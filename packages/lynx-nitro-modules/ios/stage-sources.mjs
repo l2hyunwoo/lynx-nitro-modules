@@ -15,6 +15,7 @@ try {
   rmSync(join(fresh, 'nitro-core/native/android'), { recursive: true, force: true });
   copy('node-api-jsi/LICENSE', 'node-api-jsi/LICENSE');
   copy('node-api-jsi/node-api', 'node-api-jsi/node-api');
+  copy('jsi/LICENSE', 'jsi/LICENSE');
   for (const file of ['jsi.cpp', 'jsi.h', 'jsi-inl.h', 'decorator.h', 'instrumentation.h']) copy(`jsi/jsi/${file}`, `jsi/jsi/${file}`);
   // simdutf-swift includes simdutf by relative path, so the layout of its repository is kept.
   for (const path of ['Sources', 'LICENSE', 'NOTICE']) copy(`simdutf-swift/${path}`, `simdutf-swift/${path}`);
