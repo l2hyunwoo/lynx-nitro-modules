@@ -20,18 +20,23 @@ export function updatePatchedSources(out, disabled = []) {
   const fresh = mkdtempSync(join(tmpdir(), 'lnm-src-'));
   try {
     preparePatchedSources(fresh, disabled);
-    const files = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dir.length + 1));
-    const wanted = new Set(files(fresh));
-    if (existsSync(out)) for (const file of files(out)) if (!wanted.has(file)) rmSync(join(out, file));
-    for (const file of wanted) {
-      const next = readFileSync(join(fresh, file));
-      const target = join(out, file);
-      if (existsSync(target) && readFileSync(target).equals(next)) continue;
-      mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, next);
-    }
+    updateTree(fresh, out);
   } finally {
     rmSync(fresh, { recursive: true, force: true });
+  }
+}
+
+// Makes `out` equal to `fresh`, leaving unchanged files untouched.
+export function updateTree(fresh, out) {
+  const files = (dir) => readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => join(e.parentPath, e.name).slice(dir.length + 1));
+  const wanted = new Set(files(fresh));
+  if (existsSync(out)) for (const file of files(out)) if (!wanted.has(file)) rmSync(join(out, file));
+  for (const file of wanted) {
+    const next = readFileSync(join(fresh, file));
+    const target = join(out, file);
+    if (existsSync(target) && readFileSync(target).equals(next)) continue;
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, next);
   }
 }
 

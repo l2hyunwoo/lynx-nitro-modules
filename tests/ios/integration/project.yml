@@ -1,0 +1,53 @@
+# App and tests that use the pods as an app would. run.mjs generates one project per linkage under build/ios.
+name: Integration
+options:
+  projectFormat: xcode15_0 # CocoaPods 1.15 cannot read newer project formats
+  bundleIdPrefix: io.github.l2hyunwoo.lynx.nitro
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    CLANG_CXX_LANGUAGE_STANDARD: c++20
+    CLANG_ENABLE_MODULES: NO # C++ includes Swift's generated header textually
+    LIBRARY: $(SRCROOT)/../../../packages/lynx-nitro-modules
+    NITRO: $(LIBRARY)/ios/vendor/nitro-core/native
+    HEADER_SEARCH_PATHS:
+      - $(inherited)
+      - $(NITRO)/cpp/include
+      - $(NITRO)/apple/include
+      - $(NITRO)/apple/swift-bridge/include
+      - $(LIBRARY)/ios/vendor/jsi
+      - $(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/LynxNitroSwiftHeaders
+targets:
+  IntegrationApp:
+    type: application
+    platform: iOS
+    sources: [../App, App]
+    dependencies:
+      - sdk: UIKit.framework
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchStoryboardName: ""
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+  IntegrationTests:
+    type: bundle.unit-test
+    platform: iOS
+    dependencies:
+      - target: IntegrationApp
+    sources: [Tests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        SWIFT_OBJC_INTEROP_MODE: objcxx
+        SWIFT_INCLUDE_PATHS: $(inherited) $(NITRO)/cpp/include $(NITRO)/apple/include $(LIBRARY)/ios/vendor/jsi $(LIBRARY)/ios/modules/SimdUTF
+        SWIFT_OBJC_BRIDGING_HEADER: $(SRCROOT)/../../../tests/ios/integration/Tests/Bridging.h
+schemes:
+  Integration:
+    build:
+      targets:
+        IntegrationApp: all
+        IntegrationTests: [test]
+    test:
+      targets: [IntegrationTests]
