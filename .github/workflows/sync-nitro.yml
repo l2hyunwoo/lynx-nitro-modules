@@ -1,0 +1,129 @@
+name: Update Nitro
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-nitro
+
+defaults:
+  run:
+    shell: bash # With pipefail, unlike the default.
+
+jobs:
+  # Runs code from the new Nitro version, so this job has no write token.
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      status: ${{ steps.sync.outputs.status }}
+    env:
+      CXX: clang++-18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - name: Compare with the pinned version
+        id: version
+        run: |
+          node scripts/sync-nitro.mjs --dry-run | tee versions.txt
+          previous=$(sed -n 's/^previous: //p' versions.txt)
+          latest=$(sed -n 's/^latest: //p' versions.txt)
+          rm versions.txt
+          if [ "$previous" = "$latest" ]; then
+            echo "Nitro is up to date."
+          elif git ls-remote --exit-code origin "refs/heads/sync/nitro-$latest"; then
+            echo "$latest already has a branch."
+          else
+            echo "version=$latest" >> "$GITHUB_OUTPUT"
+          fi
+      - if: ${{ steps.version.outputs.version }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang-18 libc++-18-dev libc++abi-18-dev
+          bun install --frozen-lockfile
+      - name: Update and test
+        id: sync
+        if: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          status=passed
+          bun run sync:nitro || status=failed
+          # A failed pin leaves nothing to review.
+          node -e 'process.exit(require("./tests/upstream/sync-state.json").stages.pin === "passed" ? 0 : 1)'
+          test "$(git rev-list --count "$GITHUB_SHA..HEAD")" = 1
+          git bundle create sync.bundle "$GITHUB_SHA..HEAD"
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ steps.sync.outputs.status }}
+        with:
+          name: sync
+          path: sync.bundle
+          retention-days: 7
+
+  # Publishes the commit without running anything from it.
+  pull-request:
+    needs: update
+    if: ${{ needs.update.outputs.status }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write # start CI on the new branch
+      contents: write # push the branch
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.update.outputs.version }}
+      STATUS: ${{ needs.update.outputs.status }}
+      BRANCH: sync/nitro-${{ needs.update.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: sync
+          # Code from the new version may have written this artifact. In the checkout it could replace .git/config.
+          path: ${{ runner.temp }}/sync
+      - name: Push the commit
+        run: |
+          git fetch --quiet "$RUNNER_TEMP/sync/sync.bundle" HEAD
+          git push origin "FETCH_HEAD:refs/heads/$BRANCH"
+      - name: Open the pull request
+        run: |
+          git show "FETCH_HEAD:tests/upstream/sync-state.json" > state.json
+          git show "FETCH_HEAD:tests/upstream/pin.json" > pin.json
+          jq -r --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --slurpfile pin pin.json '
+            "Updates Nitro to `\(.version)` (commit `\($pin[0].nitro)`).\n",
+            "| Stage | Result |", "|---|---|",
+            (.stages | to_entries[] | "| \(.key) | \(.value) |"),
+            "\nLogs: \($run)",
+            if .status == "complete" then empty else "\n**This update failed.** Push fixes to this branch before merging." end
+          ' state.json > body.md
+          draft=()
+          if [ "$STATUS" = failed ]; then draft=(--draft); fi
+          if ! gh pr create --base main --head "$BRANCH" --title "chore(sync): nitro $VERSION" --body-file body.md "${draft[@]}"; then
+            # The next run skips a version that has a branch.
+            git push origin --delete "$BRANCH"
+            echo "::error::Could not open the pull request. Check that the repository lets GitHub Actions create pull requests."
+            exit 1
+          fi
+      # A push with the workflow token does not start CI by itself.
+      - run: gh workflow run ci.yml --ref "$BRANCH"
+      - name: Report the failed update
+        if: ${{ needs.update.outputs.status == 'failed' }}
+        run: |
+          echo "::error::The update to $VERSION failed. See the draft pull request."
+          exit 1
