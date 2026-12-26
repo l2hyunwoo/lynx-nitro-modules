@@ -63,4 +63,6 @@ bun run sync:nitro
 
 This pins the latest nightly of Nitro v1, checks the patches, copies the upstream tests, runs the desktop suites and commits the result. The working tree must be clean.
 
+The `Update Nitro` workflow does this every Monday and opens a pull request. When a patch or a test fails, the pull request is a draft and shows which stage failed. When Nitro cannot be pinned, only the workflow run fails. It needs the repository setting that lets GitHub Actions create pull requests.
+
 If the update adds code from another project, add its license to `THIRD_PARTY_NOTICES.md`.
