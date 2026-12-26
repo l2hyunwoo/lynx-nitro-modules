@@ -19,6 +19,7 @@ file(GLOB NITRO_ANDROID_SOURCES ${NITRO_ANDROID}/src/*.cpp)
 add_library(NitroModules SHARED
   ${NITRO_ANDROID_SOURCES}
   src/main/cpp/JNIOnLoad.cpp
+  src/main/cpp/JNitroRuntimeListener.cpp
   src/main/cpp/LynxNodeApi.cpp)
 # Keep the Node-API forwarders out of the exported symbols; other libraries must keep finding Lynx's own.
 set_source_files_properties(src/main/cpp/LynxNodeApi.cpp PROPERTIES COMPILE_OPTIONS "-DNAPI_EXTERN=__attribute__((visibility(\"hidden\")))")

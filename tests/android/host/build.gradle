@@ -14,6 +14,7 @@ android {
     targetSdk 35
     testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     ndk { abiFilters(*rootProject.property('lynxNitro.abis').split(',')) }
+    externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON' } }
   }
   // The tests run on a minified release build, so they also cover the library's R8 rules.
   testBuildType 'release'
@@ -25,6 +26,9 @@ android {
       testProguardFiles 'test-proguard-rules.pro'
     }
   }
+  externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt' } }
+  buildFeatures { prefab true }
+  packaging { jniLibs { pickFirsts += ['**/libc++_shared.so', '**/libfbjni.so'] } }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
     targetCompatibility JavaVersion.VERSION_17
@@ -32,7 +36,16 @@ android {
   kotlinOptions { jvmTarget = '17' }
 }
 
+// Linking against the library leaves a copy of it here, which is not updated later and would be packaged instead of the
+// library under test.
+tasks.configureEach { task ->
+  if (task.name.startsWith('buildCMake')) {
+    task.doLast { delete fileTree(layout.buildDirectory.dir('intermediates/cxx')) { include '**/libNitroModules.so' } }
+  }
+}
+
 dependencies {
+  implementation project(':lynx-nitro-modules')
   implementation project(':nitro-test')
   implementation 'org.lynxsdk.lynx:lynx:4.3.0'
   implementation 'org.lynxsdk.lynx:lynx-jssdk:4.3.0'
