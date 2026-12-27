@@ -48,6 +48,7 @@ Each desktop suite writes its report and logs to `build/runs/`. CI uploads that 
 | Patch | Why |
 |---|---|
 | `nitro-core/0001-dispatcher-cancel-notify` | Rejects awaitables that `detach()` cancels. `shutdown()` does not need it |
+| `nitro-core/0005-promise-references` | Keeps the outcome of a Kotlin `Promise` in the Java object. A JNI global reference for each one aborts the app after 51,200 |
 | `node-api-jsi/0001-lifetime-token` | Stops callbacks from touching a runtime that is already destroyed |
 | `node-api-jsi/0002-finalizer-holders` | Frees the holder that each finalizer allocates |
 | `node-api-jsi/0006-runtime-teardown` | Frees the JSI values that a destroyed runtime left behind |

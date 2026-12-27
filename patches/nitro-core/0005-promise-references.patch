@@ -1,0 +1,285 @@
+--- a/native/android/src/main/java/com/margelo/nitro/core/Promise.kt
++++ b/native/android/src/main/java/com/margelo/nitro/core/Promise.kt
+@@ -31,6 +31,12 @@
+   @DoNotStrip
+   private val mHybridData: HybridData
+ 
++  /** The result or the error, once there is one. Only C++ reads and writes it. */
++  @Suppress("unused")
++  @Keep
++  @DoNotStrip
++  private var settled: Any? = null
++
+   /**
+    * Creates a new Promise with fully manual control over the `resolve(..)`/`reject(..)` functions
+    */
+--- a/native/android/src/main/cpp/core/JNIConverter+Promise.hpp
++++ b/native/android/src/main/cpp/core/JNIConverter+Promise.hpp
+@@ -16,34 +16,32 @@
+     auto owner = makeSharedGlobalRef(jni::make_global(promise));
+     if constexpr (std::is_void_v<CppResult>) {
+       static_assert(std::is_void_v<JavaResult>);
+-      value.addOnResolvedListener([owner] { (*owner)->cthis()->resolve(JUnit::instance()); });
++      value.addOnResolvedListener([owner] { JPromise::resolve(*owner, JUnit::instance()); });
+     } else {
+       value.addOnResolvedListener([owner](const CppResult& result) {
+         try {
+           JavaResult converted = JNIConverter<CppResult, JavaResult>::toJNI(result);
+-          (*owner)->cthis()->resolve(converted);
++          JPromise::resolve(*owner, converted);
+         } catch (...) {
+-          (*owner)->cthis()->reject(std::current_exception());
++          JPromise::reject(*owner, std::current_exception());
+         }
+       });
+     }
+     // Destroying the pending native Promise, e.g. on the JS engine's GC thread, rejects it.
+-    value.addOnRejectedListener([owner](const std::exception_ptr& error) { runAttached([&] { (*owner)->cthis()->reject(error); }); });
++    value.addOnRejectedListener([owner](const std::exception_ptr& error) { runAttached([&] { JPromise::reject(*owner, error); }); });
+     return promise;
+   }
+ 
+   static Promise<CppResult> fromJNI(jni::alias_ref<JavaPromise> value) {
+     auto promise = Promise<CppResult>::pending();
+-    const auto state = value->cthis()->getPromise();
+     if constexpr (std::is_void_v<CppResult>) {
+       static_assert(std::is_void_v<JavaResult>);
+-      state.addOnResolvedListener([promise](const JPromise::ResultType&) { promise.resolve(); });
++      JPromise::addOnResolvedListener(value, [promise](jni::alias_ref<jni::JObject>) { promise.resolve(); });
+     } else {
+-      state.addOnResolvedListener([promise](const JPromise::ResultType& result) {
++      JPromise::addOnResolvedListener(value, [promise](jni::alias_ref<jni::JObject> result) {
+         try {
+           using JavaClass = typename detail::JNIPromiseResult<JavaResult>::JavaClass;
+-          auto object = jni::alias_ref<jni::JObject>(result);
+-          auto typedResult = jni::static_ref_cast<JavaClass>(object);
++          auto typedResult = jni::static_ref_cast<JavaClass>(result);
+           CppResult converted = JNIConverter<CppResult, JavaResult>::fromJNI(typedResult);
+           promise.resolve(std::move(converted));
+         } catch (...) {
+@@ -51,7 +49,7 @@
+         }
+       });
+     }
+-    state.addOnRejectedListener([promise](const std::exception_ptr& error) { promise.reject(std::exception_ptr(error)); });
++    JPromise::addOnRejectedListener(value, [promise](const std::exception_ptr& error) { promise.reject(std::exception_ptr(error)); });
+     return promise;
+   }
+ };
+--- a/native/android/src/main/cpp/core/JPromise.hpp
++++ b/native/android/src/main/cpp/core/JPromise.hpp
+@@ -9,9 +9,14 @@
+ 
+ #include "JNIConverter+Error.hpp"
+ #include <NitroModules/Promise.hpp>
++#include <cassert>
+ #include <exception>
+ #include <fbjni/fbjni.h>
++#include <functional>
++#include <mutex>
++#include <stdexcept>
+ #include <utility>
++#include <vector>
+ 
+ namespace margelo::nitro {
+ 
+@@ -34,13 +39,16 @@
+ };
+ 
+ /**
+- * JNI wrapper around the shared C++ Promise.
++ * The C++ part of a Java Promise.
++ * The Java object owns its result or error: a global reference to it here would live until the Java Promise is
++ * garbage collected, and Android aborts an app that holds more than 51,200 of them.
+  * Calls and destruction require an attached calling thread.
+  */
+ class JPromise final : public jni::HybridClass<JPromise> {
+ public:
+   static constexpr auto kJavaDescriptor = "Lcom/margelo/nitro/core/Promise;";
+-  using ResultType = jni::global_ref<jni::JObject>;
++  using OnResolvedFunc = std::function<void(jni::alias_ref<jni::JObject>)>;
++  using OnRejectedFunc = std::function<void(const std::exception_ptr&)>;
+ 
+ private:
+   /**
+@@ -58,32 +66,109 @@
+     return newObjectCxxArgs();
+   }
+ 
++  ~JPromise() override {
++    if (_state == State::Pending) {
++      Logger::log(LogLevel::Warning, "Promise", "Promise was destroyed while still pending!");
++      const auto error = makeException("Timeouted! Promise was destroyed in native.");
++      for (const auto& listener : _onRejectedListeners) {
++        listener(error);
++      }
++    }
++  }
++
+ public:
+-  void resolve(jni::alias_ref<jni::JObject> result) {
+-    _promise.resolve(jni::make_global(result));
++  static void resolve(jni::alias_ref<jhybridobject> self, jni::alias_ref<jni::JObject> result) {
++    const auto listeners = self->cthis()->settle(self, State::Resolved, result, nullptr);
++    for (const auto& listener : listeners.onResolved) {
++      listener(result);
++    }
+   }
+-  void reject(jni::alias_ref<jni::JThrowable> error) {
+-    _promise.reject(JNIConverter<std::exception_ptr, jni::local_ref<jni::JThrowable>>::fromJNI(error));
++  static void reject(jni::alias_ref<jhybridobject> self, jni::alias_ref<jni::JThrowable> error) {
++    const auto listeners = self->cthis()->settle(self, State::Rejected, error, nullptr);
++    const auto exception = JNIConverter<std::exception_ptr, jni::local_ref<jni::JThrowable>>::fromJNI(error);
++    for (const auto& listener : listeners.onRejected) {
++      listener(exception);
++    }
+   }
+-  void reject(std::exception_ptr error) {
+-    _promise.reject(std::move(error));
++  static void reject(jni::alias_ref<jhybridobject> self, const std::exception_ptr& error) {
++    if (error == nullptr) [[unlikely]] {
++      throw std::runtime_error("Cannot reject a Promise with a null exception_ptr!");
++    }
++    jni::local_ref<jni::JThrowable> throwable;
++    try {
++      std::rethrow_exception(error);
++    } catch (const jni::JniException& exception) {
++      // It holds a global reference to the Throwable.
++      throwable = exception.getThrowable();
++    } catch (...) {
++      // A C++ error, which stays in C++.
++    }
++    const auto listeners = self->cthis()->settle(self, State::Rejected, throwable, throwable ? nullptr : error);
++    for (const auto& listener : listeners.onRejected) {
++      listener(error);
++    }
+   }
+ 
+-public:
+-  /** Borrow the shared state while this JNI owner is alive. Wiring listeners requires an attached thread. */
+-  const Promise<ResultType>& getPromise() const {
+-    return _promise;
++  static void addOnResolvedListener(jni::alias_ref<jhybridobject> self, OnResolvedFunc&& onResolved) {
++    if (self->cthis()->isSettledAs(State::Resolved, self->cthis()->_onResolvedListeners, onResolved)) {
++      onResolved(self->getFieldValue(settledField(self)));
++    }
+   }
++  static void addOnRejectedListener(jni::alias_ref<jhybridobject> self, OnRejectedFunc&& onRejected) {
++    if (self->cthis()->isSettledAs(State::Rejected, self->cthis()->_onRejectedListeners, onRejected)) {
++      onRejected(self->cthis()->getError(self));
++    }
++  }
+ 
+ private:
+-  void rejectJava(jni::alias_ref<jni::JThrowable> error) {
+-    reject(error);
++  enum class State { Pending, Resolved, Rejected };
++  struct Listeners {
++    std::vector<OnResolvedFunc> onResolved;
++    std::vector<OnRejectedFunc> onRejected;
++  };
++
++  static jni::JField<jobject> settledField(jni::alias_ref<jhybridobject> self) {
++    static const auto field = self->getClass()->getField<jobject>("settled");
++    return field;
+   }
+-  void addOnResolvedListenerJava(jni::alias_ref<JOnResolvedCallback> callback) {
+-    _promise.addOnResolvedListener([callback = jni::make_global(callback)](const ResultType& result) { callback->onResolved(result); });
++
++  /** Stores the outcome and takes all listeners, so the ones that never run are dropped as well. */
++  Listeners settle(jni::alias_ref<jhybridobject> self, State state, jni::alias_ref<jobject> settled, const std::exception_ptr& error) {
++    std::unique_lock lock(_mutex);
++    assert(_state == State::Pending && "Promise cannot be resolved/rejected twice!");
++    self->setFieldValue(settledField(self), settled);
++    _error = error;
++    _state = state;
++    return {std::exchange(_onResolvedListeners, {}), std::exchange(_onRejectedListeners, {})};
+   }
+-  void addOnRejectedListenerJava(jni::alias_ref<JOnRejectedCallback> callback) {
+-    _promise.addOnRejectedListener([callback = jni::make_global(callback)](const std::exception_ptr& error) {
++
++  /** Whether the outcome is `state`. Moves the listener to `queue` while there is no outcome yet. */
++  template <typename Listener>
++  bool isSettledAs(State state, std::vector<Listener>& queue, Listener& listener) {
++    std::unique_lock lock(_mutex);
++    if (_state == State::Pending) {
++      queue.push_back(std::move(listener));
++    }
++    return _state == state;
++  }
++
++  std::exception_ptr getError(jni::alias_ref<jhybridobject> self) {
++    if (_error != nullptr) {
++      return _error;
++    }
++    const auto throwable = jni::static_ref_cast<jni::JThrowable>(self->getFieldValue(settledField(self)));
++    return JNIConverter<std::exception_ptr, jni::local_ref<jni::JThrowable>>::fromJNI(throwable);
++  }
++
++private:
++  static void rejectJava(jni::alias_ref<jhybridobject> self, jni::alias_ref<jni::JThrowable> error) {
++    reject(self, error);
++  }
++  static void addOnResolvedListenerJava(jni::alias_ref<jhybridobject> self, jni::alias_ref<JOnResolvedCallback> callback) {
++    addOnResolvedListener(self, [callback = jni::make_global(callback)](jni::alias_ref<jni::JObject> result) { callback->onResolved(result); });
++  }
++  static void addOnRejectedListenerJava(jni::alias_ref<jhybridobject> self, jni::alias_ref<JOnRejectedCallback> callback) {
++    addOnRejectedListener(self, [callback = jni::make_global(callback)](const std::exception_ptr& error) {
+       callback->onRejected(JNIConverter<std::exception_ptr, jni::local_ref<jni::JThrowable>>::toJNI(error));
+     });
+   }
+@@ -94,7 +179,11 @@
+ private:
+   friend HybridBase;
+   using HybridBase::HybridBase;
+-  Promise<ResultType> _promise = Promise<ResultType>::pending();
++  std::mutex _mutex;
++  State _state = State::Pending;
++  std::exception_ptr _error; // Only an error that is not a Java Throwable.
++  std::vector<OnResolvedFunc> _onResolvedListeners;
++  std::vector<OnRejectedFunc> _onRejectedListeners;
+ 
+ public:
+   static void registerNatives() {
+--- a/native/android/src/main/cpp/core/JSIConverter+JTypedPromise.hpp
++++ b/native/android/src/main/cpp/core/JSIConverter+JTypedPromise.hpp
+@@ -21,13 +21,13 @@
+     auto javaPromise = JavaPromise::create();
+     auto owner = makeSharedGlobalRef(jni::make_global(javaPromise));
+     if constexpr (std::is_void_v<Result>) {
+-      nativePromise.addOnResolvedListener([owner] { (*owner)->cthis()->resolve(JUnit::instance()); });
++      nativePromise.addOnResolvedListener([owner] { JPromise::resolve(*owner, JUnit::instance()); });
+     } else {
+-      nativePromise.addOnResolvedListener([owner](const Result& result) { (*owner)->cthis()->resolve(*result); });
++      nativePromise.addOnResolvedListener([owner](const Result& result) { JPromise::resolve(*owner, *result); });
+     }
+     // Destroying the pending native Promise, e.g. on the JS engine's GC thread, rejects it.
+     nativePromise.addOnRejectedListener(
+-        [owner](const std::exception_ptr& error) { runAttached([&] { (*owner)->cthis()->reject(error); }); });
++        [owner](const std::exception_ptr& error) { runAttached([&] { JPromise::reject(*owner, error); }); });
+     return javaPromise;
+   }
+ 
+@@ -35,18 +35,17 @@
+     requires(std::is_void_v<Result> || JSIEncodable<Result>)
+   {
+     auto nativePromise = Promise<Result>::pending();
+-    const auto state = value->cthis()->getPromise();
+-    state.addOnResolvedListener([nativePromise](const JPromise::ResultType& result) {
++    JPromise::addOnResolvedListener(value, [nativePromise](jni::alias_ref<jni::JObject> result) {
+       if constexpr (std::is_void_v<JNIResult>) {
+         nativePromise.resolve();
+       } else {
+         using JavaResult = typename detail::JNIPromiseResult<JNIResult>::JavaClass;
+-        auto object = jni::alias_ref<jni::JObject>(result);
+-        auto typedResult = jni::static_ref_cast<JavaResult>(object);
++        auto typedResult = jni::static_ref_cast<JavaResult>(result);
+         nativePromise.resolve(makeSharedGlobalRef<JavaResult>(jni::make_global(typedResult)));
+       }
+     });
+-    state.addOnRejectedListener([nativePromise](const std::exception_ptr& error) { nativePromise.reject(std::exception_ptr(error)); });
++    JPromise::addOnRejectedListener(value,
++                                    [nativePromise](const std::exception_ptr& error) { nativePromise.reject(std::exception_ptr(error)); });
+     return JSIConverter<Promise<Result>>::toJSI(runtime, nativePromise);
+   }
+ 
