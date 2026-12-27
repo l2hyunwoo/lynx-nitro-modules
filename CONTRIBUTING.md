@@ -34,6 +34,7 @@ bun install
 | `bun run test:desktop:asan --selection full` | The same suites with AddressSanitizer |
 | `bun run test:desktop:tsan --selection full` | The same suites with ThreadSanitizer. CI runs this on Linux |
 | `bun run test:primjs` | Nitro and the example app on the engines Lynx ships: QuickJS in both memory modes and JavaScriptCore. Needs macOS. Downloads PrimJS's source on the first run |
+| `python3 .agents/skills/verify-host-shutdown/run.py` | Checks every order of shutdown, detach and environment end. Run it after changes to `EnvHost` or `HostDispatcher`. Its `SKILL.md` lists the tools it needs |
 | `bun run test:supervisor` | Checks that the runner reports crashes, timeouts and wrong builds as failures |
 | `bun run test:fixture-table` | Checks which upstream tests are skipped on desktop |
 | `bun run test:ios --device <simulator>` | iOS probe, Nitro modules with static and dynamic linking, and the example app. Needs Xcode, XcodeGen and CocoaPods |

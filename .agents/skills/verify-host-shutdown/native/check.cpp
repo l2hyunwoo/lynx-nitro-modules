@@ -1,65 +1,21 @@
-// Runs the real HostDispatcher.cpp under random thread schedules. Usage: check <rounds> <seed> <graceful|detach>
-#include <LynxNitro/EnvHost.hpp>
+// Runs the real code under random thread schedules. Usage: check <rounds> <seed> <graceful|detach> <seconds before a hang>
+#include "engine.hpp"
 #include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <random>
-#include <string>
 #include <vector>
 using namespace lynxnitro;
 using Clock = std::chrono::steady_clock;
 
-static unsigned gRound = 0;
-static const char* gMode = "";
-[[noreturn]] static void fail(const std::string& what) {
-  std::fprintf(stderr, "BROKEN %s (mode %s, round %u)\n", what.c_str(), gMode, gRound);
+static std::atomic<unsigned> gRound{0};
+static std::atomic<const char*> gMode{""};
+static bool gSmall = false; // see closureOf
+void fail(const std::string& what) {
+  std::fprintf(stderr, "BROKEN %s (mode %s, round %u)\n", what.c_str(), gMode.load(), gRound.load());
   std::_Exit(1);
 }
-
-// A threadsafe function like Node's: one call_js per call, queued calls still run after release, then finalize.
-struct napi_threadsafe_function__ {
-  std::mutex m;
-  std::condition_variable cv;
-  size_t calls = 0;
-  bool releasedByOwner = false;
-  void* context = nullptr;
-  void* finalizeData = nullptr;
-  napi_finalize finalize = nullptr;
-  napi_threadsafe_function_call_js callJs = nullptr;
-};
-static napi_threadsafe_function gFunction = nullptr;
-static napi_env fakeEnv() { return reinterpret_cast<napi_env>(0x10); }
-napi_status napi_create_string_utf8(napi_env, const char*, size_t, napi_value* v) { *v = nullptr; return napi_ok; }
-napi_status napi_get_undefined(napi_env, napi_value* v) { *v = nullptr; return napi_ok; }
-napi_status napi_strict_equals(napi_env, napi_value, napi_value, bool* same) { *same = true; return napi_ok; }
-napi_status napi_create_threadsafe_function(napi_env, napi_value, napi_value, napi_value, size_t, size_t, void* data, napi_finalize fin,
-                                            void* context, napi_threadsafe_function_call_js cb, napi_threadsafe_function* out) {
-  auto* f = new napi_threadsafe_function__();
-  f->finalizeData = data; f->finalize = fin; f->context = context; f->callJs = cb;
-  *out = f;
-  gFunction = f;
-  return napi_ok;
-}
-napi_status napi_call_threadsafe_function(napi_threadsafe_function f, void*, napi_threadsafe_function_call_mode) {
-  std::lock_guard lock(f->m);
-  if (f->releasedByOwner) fail("threadsafe function called after its release");
-  ++f->calls;
-  f->cv.notify_one();
-  return napi_ok;
-}
-napi_status napi_release_threadsafe_function(napi_threadsafe_function f, napi_threadsafe_function_release_mode) {
-  std::lock_guard lock(f->m);
-  if (f->releasedByOwner) fail("threadsafe function released twice");
-  f->releasedByOwner = true;
-  f->cv.notify_one();
-  return napi_ok;
-}
-
-// No JS engine here, so there are no microtasks to run.
-MicrotaskCheckpoint::MicrotaskCheckpoint(napi_env env) : env_(env) {}
-void MicrotaskCheckpoint::run() noexcept {}
-void MicrotaskCheckpoint::dispose() noexcept {}
+namespace lynxnitro { void stepPoint(const char*) {} }
 
 static void jitter(std::mt19937& rng) {
   switch (rng() % 4) {
@@ -69,87 +25,114 @@ static void jitter(std::mt19937& rng) {
   }
 }
 
-enum Mode { Graceful, DrainOnly, DetachOther, DetachInTask, DetachLifecycle };
-static const char* kNames[] = {"graceful", "detach-gracefully-direct", "detach-other-thread", "detach-in-task", "detach-lifecycle"};
+enum Mode { Graceful, DrainOnly, DetachOther, DetachInTask, DetachLifecycle, DrainEarly, LynxDetach, EnvEnds, EnvTerminates, ModeCount };
+static const char* kNames[] = {"graceful", "detach-gracefully-direct", "detach-other-thread", "detach-in-task", "detach-lifecycle",
+                               "detach-gracefully-with-producers", "lynx-detach-then-env-end", "env-ends", "env-terminates"};
 
 struct Round {
-  std::atomic<bool> runtimeAlive{true};
-  std::atomic<int> submitted{0}, ran{0}, cancelled{0};
-  std::thread::id js = std::this_thread::get_id();
-  std::atomic<int> liveCaptures{0};
+  std::atomic<int> submitted{0}, ran{0}, cancelled{0}, live{0};
+  std::atomic<int> plain{0}, plainRan{0}; // runAsync has no cancel listener, so only its closure tells what happened
   std::atomic<bool> endStarted{false};
   std::mutex earlyMutex;
-  std::vector<std::weak_ptr<struct Capture>> early; // submitted before the end began
-};
-// Stands for a JSI capture: it must die on the JS thread, or after the runtime is gone.
-struct Capture {
-  Round& r;
-  explicit Capture(Round& round) : r(round) { ++r.liveCaptures; }
-  ~Capture() {
-    --r.liveCaptures;
-    if (std::this_thread::get_id() != r.js && r.runtimeAlive) fail("closure destroyed off the JS thread while the runtime is alive");
-  }
+  std::vector<std::shared_ptr<std::atomic<bool>>> early; // submitted before the end began
 };
 
-static void playRound(Mode mode, std::mt19937& rng) {
+static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patience) {
   Round r;
-  // Late producers are legal for an immediate detach. Some rounds submit exactly while the runtime is being destroyed.
+  Engine e;
+  auto dispatcher = e.dispatcher;
+  auto& host = *e.host;
   const bool graceful = mode == Graceful || mode == DrainOnly;
+  // Some rounds submit exactly while the runtime is being destroyed. That is legal unless the shutdown is graceful.
   const bool submitDuringRelease = !graceful && rng() % 2;
-  std::function<void()> lateSubmit;
-  auto dispatcher = HostDispatcher::create(fakeEnv(), [&r, &lateSubmit, submitDuringRelease] {
-    {
-      std::lock_guard lock(r.earlyMutex);
-      for (auto& capture : r.early) if (!capture.expired()) fail("a closure queued before the end outlived the runtime");
-    }
-    if (submitDuringRelease) std::thread(lateSubmit).join();
-    r.runtimeAlive = false;
-  });
-  EnvHost host(dispatcher);
   std::atomic<bool> stopped{false};
-  std::atomic<int> live{0}, liveProducers{0};
+  std::atomic<int> threadsLeft{0}, producersLeft{0};
 
-  auto submit = [&](std::mt19937& local) {
+  auto settleOnce = [](const std::shared_ptr<std::atomic<int>>& settled) {
+    if (settled->fetch_add(1)) fail("task settled twice");
+  };
+  // A listener may use the dispatcher again: everything is refused, and nothing deadlocks.
+  auto listener = [&r, &e, dispatcher, settleOnce](std::shared_ptr<std::atomic<int>> settled, bool reenter) {
+    settleOnce(settled);
+    ++r.cancelled;
+    if (!reenter) return;
+    auto again = std::make_shared<std::atomic<int>>(0);
     ++r.submitted;
-    auto settled = std::make_shared<std::atomic<int>>(0);
-    auto run = [&r, settled] {
-      if (!r.runtimeAlive) fail("task ran after release");
-      if (std::this_thread::get_id() != r.js) fail("task ran off the JS thread");
-      if (settled->fetch_add(1)) fail("task settled twice");
-      ++r.ran;
-    };
-    const bool sync = local() % 3 == 0;
-    if (sync) {
-      // runSync destroys its closure on the caller when closed, so it carries no Capture.
-      try {
-        dispatcher->runSync(run);
-      } catch (const std::runtime_error&) {
-        if (settled->fetch_add(1)) fail("task settled twice");
-        ++r.cancelled;
-      }
-    } else {
-      // The closure must be the only owner; a local copy would die on this thread.
-      auto capture = std::make_shared<Capture>(r);
-      std::weak_ptr<Capture> watch = capture;
-      dispatcher->runAsyncCancellable([run, capture = std::move(capture)] { run(); }, [&r, settled] {
-        if (settled->fetch_add(1)) fail("task settled twice");
-        ++r.cancelled;
-      });
-      std::lock_guard lock(r.earlyMutex);
-      if (!r.endStarted) r.early.push_back(watch);
+    dispatcher->runAsyncCancellable(closureOf(std::make_shared<Capture>(e, r.live), [] { fail("a task submitted by a cancel listener ran"); }, gSmall),
+                                    [&r, again, settleOnce] { settleOnce(again); ++r.cancelled; });
+    if (!again->load()) fail("a task submitted by a cancel listener was not refused at once");
+    try {
+      dispatcher->runSync([] {});
+      fail("runSync in a cancel listener returned");
+    } catch (const std::runtime_error&) {
     }
+    dispatcher->beginRequest(); // throws, and the listener lets the error escape
+    fail("a request was admitted in a cancel listener");
   };
 
-  lateSubmit = [&r, &dispatcher] {
+  auto submit = [&](std::mt19937& local) {
+    if (local() % 3 == 0) {
+      auto taskRan = std::make_shared<std::atomic<bool>>(false);
+      std::function<void()> function = closureOf(std::make_shared<Capture>(e, r.live), [&r, &e, taskRan] {
+        if (!e.usable() || !e.onJs()) fail("a task ran after release or off the JS thread");
+        if (taskRan->exchange(true)) fail("task settled twice");
+        e.microtasksQueued = true;
+        ++r.plainRan;
+      }, gSmall);
+      ++r.plain;
+      dispatcher->runAsync(std::move(function));
+      // A caller may keep its function object for longer than the task lives. Nothing of the closure may be left in it.
+      for (int i = 0; i < 20 && !*taskRan; ++i) std::this_thread::sleep_for(std::chrono::microseconds(20));
+      jitter(local);
+      return;
+    }
     ++r.submitted;
-    dispatcher->runAsyncCancellable([capture = std::make_shared<Capture>(r)] { fail("task ran after release"); }, [&r] { ++r.cancelled; });
+    auto settled = std::make_shared<std::atomic<int>>(0);
+    auto run = [&r, &e, settled, settleOnce] {
+      if (!e.usable()) fail("task ran after release");
+      if (!e.onJs()) fail("task ran off the JS thread");
+      settleOnce(settled);
+      e.microtasksQueued = true;
+      ++r.ran;
+    };
+    if (local() % 3 == 0) {
+      auto capture = std::make_shared<Capture>(e, r.live);
+      auto& refused = capture->refused;
+      auto function = closureOf(std::move(capture), run, gSmall);
+      try {
+        dispatcher->runSync(std::move(function));
+      } catch (const std::runtime_error&) {
+        settleOnce(settled);
+        ++r.cancelled;
+        // The dispatcher clears the closures it takes. One that is left was refused, and it dies here.
+        if (function) refused = true;
+      }
+      if (*settled != 1) fail("runSync returned before its task was settled");
+      jitter(local); // the JS thread drops its closure after it wakes this one
+      return;
+    }
+    // The closure must be the only owner; a local copy would die on this thread.
+    auto capture = std::make_shared<Capture>(e, r.live);
+    auto destroyed = capture->destroyed;
+    dispatcher->runAsyncCancellable(closureOf(std::move(capture), run, gSmall),
+                                    [listener, settled, reenter = local() % 2 == 0] { listener(settled, reenter); });
+    std::lock_guard lock(r.earlyMutex);
+    if (!r.endStarted) r.early.push_back(destroyed);
+  };
+
+  e.onRuntimeDestroy = [&] {
+    {
+      std::lock_guard lock(r.earlyMutex);
+      for (auto& destroyed : r.early) if (!*destroyed) fail("a closure queued before the end outlived the runtime");
+    }
+    if (submitDuringRelease) std::thread([&, seed = rng()] { std::mt19937 local(seed); submit(local); }).join();
   };
 
   std::vector<std::thread> threads;
   const int producers = 1 + rng() % 3;
   for (int i = 0; i < producers; ++i) {
-    ++live;
-    ++liveProducers;
+    ++threadsLeft;
+    ++producersLeft;
     threads.emplace_back([&, seed = rng()] {
       std::mt19937 local(seed);
       jitter(local);
@@ -158,79 +141,111 @@ static void playRound(Mode mode, std::mt19937& rng) {
       try {
         lease = dispatcher->beginRequest();
       } catch (const std::runtime_error&) {
-        --liveProducers;
-        --live;
+        --producersLeft;
+        --threadsLeft;
         return;
       }
       if (late) fail("request admitted after shutdown returned");
       for (int n = 1 + local() % 2; n > 0; --n) { jitter(local); submit(local); }
       jitter(local);
       lease.reset();
-      --liveProducers;
-      --live;
+      --producersLeft;
+      --threadsLeft;
     });
   }
-  ++live;
+  // The environment owns the host, so it may end only after every call on the host returned.
+  std::atomic<bool> hostCallsReturned{false};
+  ++threadsLeft;
   threads.emplace_back([&, seed = rng()] {
     std::mt19937 local(seed);
+    const bool forced = mode == LynxDetach || mode == EnvEnds || mode == EnvTerminates;
     if (mode == DrainOnly) {
-      // detachGracefully() without shutdown() requires quiescent producers.
-      while (liveProducers) std::this_thread::yield();
+      while (producersLeft) std::this_thread::yield(); // without shutdown(), only quiescent producers are safe from cancellation
       r.endStarted = true;
       host.detachGracefully();
-      --live;
-      return;
+    } else if (mode == DrainEarly) {
+      jitter(local);
+      r.endStarted = true;
+      host.detachGracefully();
+      if (local() % 2) host.shutdown();
+    } else if (!forced || local() % 2) {
+      jitter(local);
+      if (mode == Graceful || forced) r.endStarted = true;
+      host.shutdown();
+      stopped = true;
+      if (mode == DetachOther || mode == DetachInTask) r.endStarted = true;
+      if (mode == DetachOther) { jitter(local); host.detach(DetachSite::OtherThread); }
+      if (mode == DetachInTask) dispatcher->runAsync([&host] { host.detach(DetachSite::InTask); });
     }
-    jitter(local);
-    if (mode == Graceful) r.endStarted = true;
-    host.shutdown();
-    stopped = true;
-    if (mode != DetachLifecycle) r.endStarted = true;
-    if (mode == DetachOther) { jitter(local); host.detach(DetachSite::OtherThread); }
-    if (mode == DetachInTask) dispatcher->runAsync([&host] { host.detach(DetachSite::InTask); });
-    --live;
+    hostCallsReturned = true;
+    --threadsLeft;
   });
 
   // JS thread event loop.
-  auto* f = gFunction;
-  const auto deadline = Clock::now() + std::chrono::seconds(3);
-  bool lifecycle = mode == DetachLifecycle;
+  const auto deadline = Clock::now() + patience;
+  bool endPending = mode == DetachLifecycle || mode == LynxDetach || mode == EnvEnds || mode == EnvTerminates;
   while (true) {
-    if (lifecycle && stopped && rng() % 4 == 0) {
-      lifecycle = false;
+    if (endPending && hostCallsReturned && rng() % 4 == 0) {
+      endPending = false;
       r.endStarted = true;
-      if (rng() % 2) host.detach(DetachSite::InTask); // a detach that has not released yet
-      host.detach(DetachSite::Lifecycle);
-      if (r.runtimeAlive) fail("a lifecycle detach returned before the release");
+      if (mode == DetachLifecycle || mode == LynxDetach) {
+        if (rng() % 2) host.detach(DetachSite::InTask); // a detach that has not released yet
+        host.detach(DetachSite::Lifecycle);
+        if (e.runtimeAlive || !e.functionReleased) fail("a lifecycle detach returned before the release");
+      } else if (mode == EnvTerminates) {
+        e.state = Engine::Terminating;
+        if (e.takeCall()) e.runCall();
+      }
+      if (mode != DetachLifecycle) e.end();
     }
-    bool call = false, finalize = false;
+    bool call = false, done = false;
     {
-      std::unique_lock lock(f->m);
-      f->cv.wait_for(lock, std::chrono::microseconds(200), [&] { return f->calls || f->releasedByOwner; });
-      if (f->calls) { --f->calls; call = true; }
-      else if (f->releasedByOwner && live == 0) finalize = true;
+      std::unique_lock lock(e.mutex);
+      e.called.wait_for(lock, std::chrono::microseconds(200), [&] { return e.calls || e.functionReleased; });
+      if (e.calls) { --e.calls; call = true; }
+      else if ((e.functionReleased || e.state == Engine::Dead) && threadsLeft == 0) done = true;
     }
-    if (call) f->callJs(fakeEnv(), nullptr, f->context, nullptr);
-    if (finalize) break;
+    if (call) {
+      const int before = r.ran + r.plainRan;
+      e.runCall();
+      if (r.ran + r.plainRan > before + 1) fail("two tasks ran in one call of the threadsafe function");
+    }
+    if (done) break;
     if (Clock::now() > deadline) fail(dispatcher->released() ? "a producer never finished" : "shutdown never reached release");
   }
   for (auto& t : threads) t.join();
-  if (r.runtimeAlive) fail("threadsafe function released before the runtime");
+  if (e.functionReleased) e.finalizeFunction();
+  const bool abandoned = e.runtimeAlive;
+  if (abandoned && mode != EnvEnds && mode != EnvTerminates) fail("the runtime was never released");
+  if (e.state != Engine::Dead) e.end();
   if (r.ran + r.cancelled != r.submitted) fail("a submission was neither run nor cancelled");
+  if (graceful && r.plainRan != r.plain) fail("graceful shutdown dropped an admitted task");
   if (graceful && r.cancelled) fail("graceful shutdown cancelled an admitted completion");
-  if (r.liveCaptures) fail("a closure was never destroyed");
-  f->finalize(fakeEnv(), f->finalizeData, nullptr);
-  delete f;
+  if (r.live && !abandoned) fail("a closure was never destroyed");
+  if (counters().jsiEntriesInCleanup) fail("JSI was entered in an environment cleanup hook");
 }
 
 int main(int argc, char** argv) {
-  const unsigned rounds = argc > 1 ? std::atoi(argv[1]) : 500;
-  std::mt19937 rng(argc > 2 ? std::atoi(argv[2]) : 1);
-  const bool gracefulOnly = argc > 3 && std::string(argv[3]) == "graceful";
-  for (gRound = 0; gRound < rounds; ++gRound) {
-    const auto mode = static_cast<Mode>(gracefulOnly ? gRound % 2 : 2 + gRound % 3);
+  if (argc < 5) { std::fprintf(stderr, "usage: check <rounds> <seed> <graceful|detach> <seconds>\n"); return 2; }
+  const unsigned rounds = std::atoi(argv[1]);
+  std::mt19937 rng(std::atoi(argv[2]));
+  const int first = std::string(argv[3]) == "graceful" ? 0 : DetachOther;
+  const int count = first ? ModeCount - first : DetachOther;
+  const std::chrono::seconds patience(std::atoi(argv[4]));
+  // The JS thread reports a missing release itself, unless it is the one that is stuck.
+  std::thread([patience] {
+    while (true) {
+      const unsigned round = gRound;
+      std::this_thread::sleep_for(2 * patience);
+      if (gRound == round) fail("the JS thread is deadlocked");
+    }
+  }).detach();
+  for (; gRound < rounds; ++gRound) {
+    const auto mode = static_cast<Mode>(first + gRound % count);
     gMode = kNames[mode];
-    playRound(mode, rng);
+    gSmall = rng() % 2;
+    playRound(mode, rng, patience);
   }
   std::printf("OK %u rounds\n", rounds);
+  std::fflush(stdout);
 }

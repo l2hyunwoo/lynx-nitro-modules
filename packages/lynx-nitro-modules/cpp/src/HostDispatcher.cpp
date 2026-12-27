@@ -69,11 +69,16 @@ void HostDispatcher::leaveJS(facebook::jsi::Runtime&) noexcept {
 }
 
 void HostDispatcher::runAsync(std::function<void()>&& function) {
-  enqueue({std::move(function), nullptr, nullptr});
+  Job job{std::move(function), nullptr, nullptr};
+  function = nullptr; // see enqueue
+  enqueue(std::move(job));
 }
 
 void HostDispatcher::runAsyncCancellable(std::function<void()>&& function, std::function<void()>&& onCancel) {
-  enqueue({std::move(function), std::move(onCancel), nullptr});
+  Job job{std::move(function), std::move(onCancel), nullptr};
+  function = nullptr; // see enqueue
+  onCancel = nullptr;
+  enqueue(std::move(job));
 }
 
 void HostDispatcher::runSync(std::function<void()>&& function) {
@@ -91,6 +96,7 @@ void HostDispatcher::runSync(std::function<void()>&& function) {
     std::lock_guard lock(mutex_);
     if (closed_) throw std::runtime_error("DispatcherClosed");
     queue_.push_back({std::move(function), nullptr, waiter});
+    function = nullptr; // see enqueue
   }
   wake();
   future.get();
@@ -100,13 +106,19 @@ void HostDispatcher::enqueue(Job&& job) {
   std::vector<Notice> notices;
   {
     std::lock_guard lock(mutex_);
+    // Moving a std::function can copy a small closure. Clear the source before the JS thread can take the job, or the
+    // last copy of a capture may die on this thread.
     if (!closed_) {
       queue_.push_back(std::move(job));
+      job = {};
     } else {
       // Never run work submitted after close. Until the runtime is gone its closure waits to die on the JS thread;
       // after that its Nitro references are already invalidated, so it may die here.
       notices.push_back(takeNotice(job));
-      if (!runtimeGone_) cancelled_.push_back(std::move(job));
+      if (!runtimeGone_) {
+        cancelled_.push_back(std::move(job));
+        job = {};
+      }
     }
   }
   if (notices.empty()) {
