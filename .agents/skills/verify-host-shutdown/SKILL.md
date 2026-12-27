@@ -10,19 +10,20 @@ description: Check how a host ends - shutdown, detach and environment end. Use a
 - A closure passed to `runAsync` dies on the JS thread before the runtime is released. If it is submitted during the release, it must not die on the producer thread while the runtime still exists. If the environment ends without a detach, queued closures leak instead.
 - A lifecycle detach returns only when the runtime, the microtask function and the threadsafe function are released, even when another detach started first. The environment can end right after it.
 - No thread calls the threadsafe function after its release or after the environment ended.
+- A host with a `TaskPoster` keeps the same promises, except that the poster itself can still be called just after the environment ended. A turn that runs after that, on any thread, does nothing.
 
 ## 커버
 
 | 파일 | 심볼 | 성질 |
 |---|---|---|
-| packages/lynx-nitro-modules/cpp/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, runSync, close, drain, wake, step, release, abandon | Queue, lease, release and leak order |
-| packages/lynx-nitro-modules/cpp/include/LynxNitro/HostDispatcher.hpp | HostDispatcher, Request | State behind one mutex |
+| packages/lynx-nitro-modules/cpp/src/HostDispatcher.cpp | beginRequest, stopRequests, enqueue, runSync, close, drain, wake, postedTurn, turn, step, release, abandon | Queue, lease, release and leak order |
+| packages/lynx-nitro-modules/cpp/include/LynxNitro/HostDispatcher.hpp | HostDispatcher, Request, TaskPoster | State behind one mutex, and what a poster may do |
 | packages/lynx-nitro-modules/cpp/src/EnvHost.cpp | detach, shutdown, detachGracefully, releaseRuntime, onEnvCleanup | Entry points, runtime release and environment end |
 | packages/lynx-nitro-modules/cpp/include/LynxNitro/EnvHost.hpp | EnvHost | `detached_` |
 | packages/lynx-nitro-modules/cpp/src/MicrotaskCheckpoint.cpp | run, dispose | Runs after each task, disposed once before the threadsafe function |
 | README.md | Shutdown | The contract this check follows |
 
-- sync: 40d054b
+- sync: aacc144
 
 ## Run
 
@@ -49,7 +50,9 @@ Each run has three parts:
 - `replay`: `native/replay.cpp` runs the real `HostDispatcher.cpp`, `EnvHost.cpp` and `MicrotaskCheckpoint.cpp` along paths that cover every transition of the smaller models. After each step it compares the state of the real objects with the model. For this, `run.py` replaces the mutex and the `detached_` flag in copies of the two headers with ones that stop at each use (`native/step.hpp`).
 - `race`: `native/check.cpp` runs the unchanged code with real threads and random timing under ThreadSanitizer. Use `--rounds` and `--seed` to try more schedules.
 
-`native/engine.cpp` stands in for Node-API and the JSI runtime, and fails when they are used on the wrong thread or too late.
+Every model, replay and race mode also exists as `posted-…`: the same calls on a host with a `TaskPoster` and no threadsafe function.
+
+`native/engine.cpp` stands in for Node-API, the poster and the JSI runtime, and fails when they are used on the wrong thread or too late, or when a turn makes a value without a handle scope.
 
 The desktop suite `delivery` checks the same promise with the real Nitro `Promise` and `Callback`, node-api-jsi and Node: native threads deliver results while the runtime shuts down, detaches, or loses its environment between two tasks.
 
@@ -63,7 +66,7 @@ Exit 0 holds, 1 breaks, 2 tool error or timeout. A timeout on a busy machine say
 A broken model prints its steps. A broken replay prints the path and both states. A broken race check prints the reason, mode, round and seed.
 In `--self-test`, `BREAKS` lines are expected; read the last line and the exit code. `MISSED` means that a check did not find its defect, or found it for another reason.
 
-State text of the replay: the flags `acceptingRequests_ onQuiescent_ closed_ draining_ released_ runtimeGone_`, then `L`eases, `Q`ueue, `K` = `cancelled_`, `T`hreadsafe-function calls, `D`etached, `R`untime alive, `F`unction not released, `E`nvironment alive. For each producer: lease, running, ran, cancelled, closure alive. Threads are `I`dle, `P`aused in a call, or `W`aiting in `runSync`.
+State text of the replay: the flags `acceptingRequests_ onQuiescent_ closed_ draining_ released_ runtimeGone_`, then `L`eases, `Q`ueue, `K` = `cancelled_`, `T`hreadsafe-function calls or posted turns, `D`etached, `R`untime alive, `F`unction not released (of a posted host: the microtask function), `E`nvironment alive. For each producer: lease, running, ran, cancelled, closure alive. Threads are `I`dle, `P`aused in a call, or `W`aiting in `runSync`.
 
 | Model step | Code |
 |---|---|
@@ -74,14 +77,16 @@ State text of the replay: the flags `acceptingRequests_ onQuiescent_ closed_ dra
 | DetachClaim | `detached_.exchange` in `EnvHost::detach` or `detachGracefully` |
 | DetachClose / DetachWake | `close`, with its notices; `wake` |
 | DrainClose / DetachWake | `drain`; `wake` |
-| Step | `pump`, and the first lock of `step` |
+| PostedTurn | `postedTurn`, up to its `released()` check |
+| Step | `pump` or the rest of `postedTurn`, and the first lock of `step` |
 | QuiescentClaim / QuiescentDrain / JsWake | `onQuiescent` → `EnvHost::detachGracefully`; `drain`; `wake` |
 | FinishTask / CheckDraining / JsWake | the job, its waiter and `microtasks_.run()`; the second lock of `step`; `wake` |
 | Release | the first lock of `release`, and the closures in `garbage` |
 | RuntimeDies | `onRelease_` → `EnvHost::releaseRuntime` |
-| RuntimeGone | the second lock of `release`, late closures and `microtasks_.dispose()` |
+| RuntimeGone | the second lock of `release`, late closures and `microtasks_.dispose()`; the end of `release` without a threadsafe function |
 | ReleaseFunction | `napi_release_threadsafe_function` in `release` |
-| PumpTerminating | `pump` when the environment can no longer run JS |
+| PumpTerminating | `pump` or `postedTurn` when the environment can no longer run JS |
+| LateTurn | `postedTurn` after the environment ended, on another thread |
 | EnvCleanup / AbandonCheck / Abandon | `EnvHost::onEnvCleanup`; `released()` in `abandon`; the second lock of `abandon`, with its notices |
 
 ### The order inside `release()`
@@ -117,8 +122,10 @@ The suite ends the environment only between two tasks.
 
 - Model: two or three producers with one submission each, one of them synchronous. One `shutdown()`, and up to three calls that end the host (two lifecycle detaches, or one lifecycle, one from another thread and one `detachGracefully()`), at any time and in any order. The environment can end at any time when no call on the host is running.
 - Replay: every transition of the models with one or two producers, and of a detach from another thread with an environment end before its release. `--wide` adds an environment end to the model with all calls.
-- Race: one to three producers with one or two submissions each, 4000 rounds in 2 graceful modes and 4000 rounds in 7 other modes. A cancel listener submits again, calls `runSync` and `beginRequest`, and throws. Random schedules are not exhaustive.
+- Race: one to three producers with one or two submissions each, 4000 rounds in 2 graceful modes and 4000 rounds in 7 other modes, and the same again with a poster. A cancel listener submits again, calls `runSync` and `beginRequest`, and throws. Random schedules are not exhaustive.
 - Progress assumes that the JS thread keeps running, and that producers and started calls finish.
+- `wake` hands a turn to the poster after it unlocked. Another thread can release the host or end the environment in between. The model posts at the unlock: a turn that arrives later is the same as one that waits in the poster.
+- The poster keeps its contract: one call of each turn, never inside `post`, on the JS thread while the environment lives. A poster that drops a turn before that breaks progress, not safety.
 - A detach inside a JS task takes the same steps as one from another thread while the JS thread is busy, so the model has no extra step for it. The race check runs it.
 - A submission without a lease behaves like one with a lease after an immediate detach. On the graceful path the README forbids it.
 - A cancel listener that uses the dispatcher again is only in the race check. The queue is already closed then, so the risk is a deadlock, not an order.
