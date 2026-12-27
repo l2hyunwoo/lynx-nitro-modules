@@ -28,6 +28,7 @@ export const SUITES = {
   'two-envs': { budget_s: 60 },
   microtasks: { budget_s: 60 },
   'engine-checks': { budget_s: 60 },
+  'runtime-teardown': { budget_s: 60, node_args: ['--expose-gc'] },
   // Holder frees are counted by the addon's operator delete, which sanitizer builds leave to the sanitizer.
   'finalizer-alloc': { budget_s: 60, node_args: ['--expose-gc'], builds: ['debug'] },
 };

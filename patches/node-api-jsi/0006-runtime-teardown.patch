@@ -1,0 +1,62 @@
+--- a/src/NodeApiJsiRuntime.cpp
++++ b/src/NodeApiJsiRuntime.cpp
+@@ -431,10 +431,10 @@
+     }
+ 
+     static bool decRefCount(std::atomic<int32_t> &value) noexcept {
+-      int refCount = value.fetch_sub(1, std::memory_order_release) - 1;
++      // Not a release and an acquire fence: ThreadSanitizer does not see fences.
++      int refCount = value.fetch_sub(1, std::memory_order_acq_rel) - 1;
+       CHECK_ELSE_CRASH(refCount >= 0, "The ref count must not be negative.");
+       if (refCount == 0) {
+-        std::atomic_thread_fence(std::memory_order_acquire);
+         return true;
+       }
+       return false;
+@@ -559,6 +559,9 @@
+     // any thread.
+     void addPointerValueToDelete(NodeApiRefPtr pointerValueToDelete) noexcept {
+       std::scoped_lock lock{mutex_};
++      if (closed_) {
++        return; // The argument frees the PointerValue after the lock is gone.
++      }
+       pointerValuesToDeletePool_[poolSelector_].push_back(
+           std::move(pointerValueToDelete));
+     }
+@@ -586,6 +589,17 @@
+       deleteInJSThread.resize(0);
+     }
+ 
++    // Frees the scheduled PointerValues, and from now on each one as soon as it
++    // is released. Each PointerValue holds a reference to this instance, so the
++    // ones left in the pool would never be freed. The napi_env still owns their
++    // napi_refs.
++    void close() noexcept {
++      std::vector<NodeApiRefPtr> pointerValues;
++      std::scoped_lock lock{mutex_};
++      closed_ = true;
++      pointerValues.swap(pointerValuesToDeletePool_[poolSelector_]);
++    }
++
+    private:
+     friend class NodeApiRefCountedPtr<NodeApiPendingDeletions>;
+ 
+@@ -613,6 +627,8 @@
+         std::vector<NodeApiRefPtr>()};
+     // Index of the pool to access under mutex.
+     int32_t poolSelector_{0};
++    // Set under mutex when the runtime is destroyed.
++    bool closed_{false};
+   };
+ 
+   // NodeApiPointerValue is used by jsi::Pointer derived classes.
+@@ -1248,6 +1264,9 @@
+ 
+ NodeApiJsiRuntime::~NodeApiJsiRuntime() {
+   *lifetime_ = nullptr;
++  // Another thread may free its PointerValues right after close().
++  stackValues_.clear();
++  pendingDeletions_->close();
+   if (onDelete_) {
+     onDelete_();
+   }
