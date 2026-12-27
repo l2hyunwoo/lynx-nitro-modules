@@ -3,6 +3,9 @@
 # An annotation that fbjni is compiled with but does not depend on.
 -dontwarn javax.annotation.Nullable
 
+# Nitro looks this up by name to resolve a promise that has no value.
+-keep class kotlin.Unit { *; }
+
 # Nitro and Nitrogen mark what native code uses with these annotations.
 -keep @com.facebook.proguard.annotations.DoNotStrip class *
 -keepclassmembers class * {

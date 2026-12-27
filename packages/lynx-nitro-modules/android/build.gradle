@@ -75,6 +75,8 @@ android {
 }
 
 dependencies {
+  // The app brings Lynx, and with it libnapi_adapter.so from primjs.
+  compileOnly 'org.lynxsdk.lynx:lynx:4.3.0'
   api 'com.facebook.fbjni:fbjni:0.7.0'
   api 'com.facebook.yoga:proguard-annotations:1.19.0'
   api 'androidx.annotation:annotation:1.8.1'
