@@ -1,5 +1,18 @@
 --- a/src/NodeApiJsiRuntime.cpp
 +++ b/src/NodeApiJsiRuntime.cpp
+@@ -431,10 +431,10 @@
+     }
+ 
+     static bool decRefCount(std::atomic<int32_t> &value) noexcept {
+-      int refCount = value.fetch_sub(1, std::memory_order_release) - 1;
++      // Not a release and an acquire fence: ThreadSanitizer does not see fences.
++      int refCount = value.fetch_sub(1, std::memory_order_acq_rel) - 1;
+       CHECK_ELSE_CRASH(refCount >= 0, "The ref count must not be negative.");
+       if (refCount == 0) {
+-        std::atomic_thread_fence(std::memory_order_acquire);
+         return true;
+       }
+       return false;
 @@ -559,6 +559,9 @@
      // any thread.
      void addPointerValueToDelete(NodeApiRefPtr pointerValueToDelete) noexcept {
