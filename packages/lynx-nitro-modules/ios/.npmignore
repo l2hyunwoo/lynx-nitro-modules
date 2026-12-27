@@ -1,3 +1,4 @@
 # Replaces .gitignore here, so that the package contains vendor/.
 /.npmignore
 /stage-sources.mjs
+.clang-format

@@ -1,0 +1,98 @@
+name: Release
+
+# Runs only by hand. Without `stage`, it builds the packages and stops. With it, npm receives them as staged versions,
+# which nobody can install until a maintainer approves them with two-factor authentication. See CONTRIBUTING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release. It must be the version in the package.json files.
+        required: true
+      stage:
+        description: Send the packages to npm for approval
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: release
+
+defaults:
+  run:
+    shell: bash # with pipefail
+
+env:
+  NPM_VERSION: 11.21.3
+
+jobs:
+  pack:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check the request
+        env:
+          STAGE: ${{ inputs.stage }}
+          ENABLED: ${{ vars.NPM_RELEASE_ENABLED }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$STAGE" != true ]; then exit 0; fi
+          if [ "$REF" != refs/heads/main ]; then echo "::error::Release from main, not from $REF."; exit 1; fi
+          if [ "$ENABLED" != true ]; then echo "::error::Releases are off. Set up npm first, then set the repository variable NPM_RELEASE_ENABLED to true."; exit 1; fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+      - run: npm install --global "npm@$NPM_VERSION"
+      - run: bun install --frozen-lockfile
+      - run: bun run test:packages
+      - name: Check the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          actual=$(jq -r .version packages/lynx-nitro-modules/package.json)
+          if [ "$actual" != "$VERSION" ]; then echo "::error::The packages have version $actual, not $VERSION."; exit 1; fi
+      - name: Try the upload without sending it
+        run: for tarball in build/packages/*.tgz; do npm stage publish "./$tarball" --access public --tag next --dry-run; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages
+          path: build/packages/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The only job that npm trusts. It runs no code of the repository or its dependencies.
+  stage:
+    needs: pack
+    if: ${{ inputs.stage && github.ref == 'refs/heads/main' && vars.NPM_RELEASE_ENABLED == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm install --global "npm@$NPM_VERSION"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: ${{ runner.temp }}/packages
+      - name: Stage the packages
+        env:
+          VERSION: ${{ inputs.version }}
+          PACKAGES: ${{ runner.temp }}/packages
+        run: |
+          case "$VERSION" in *-*) tag=next ;; *) tag=latest ;; esac
+          failed=0
+          for tarball in "$PACKAGES"/*.tgz; do
+            npm stage publish "$tarball" --access public --tag "$tag" || failed=1
+          done
+          exit "$failed"

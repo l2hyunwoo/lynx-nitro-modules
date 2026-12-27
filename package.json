@@ -27,7 +27,8 @@
     "test:fixture-table": "node tests/desktop/scripts/test-fixture-table.mjs",
     "test:supervisor": "node tests/desktop/scripts/test-supervisor.mjs",
     "test:android": "node tests/android/run.mjs",
-    "test:ios": "node tests/ios/run.mjs"
+    "test:ios": "node tests/ios/run.mjs",
+    "test:packages": "node scripts/check-packages.mjs && node --test scripts/check-packages.test.mjs"
   },
   "devDependencies": {
     "nitro-core": "1.0.0-nightly.145.g8bde43445887",

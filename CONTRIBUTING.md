@@ -39,6 +39,7 @@ bun install
 | `bun run test:fixture-table` | Checks which upstream tests are skipped on desktop |
 | `bun run test:ios --device <simulator>` | iOS probe, Nitro modules with static and dynamic linking, and the example app. Needs Xcode, XcodeGen and CocoaPods |
 | `bun run test:android` | Android probe on a connected device or emulator. Needs the Android SDK and NDK |
+| `bun run test:packages` | Packs the npm packages into `build/packages/` and checks the files and manifests that an app gets |
 
 Each desktop suite writes its report and logs to `build/runs/`. CI uploads that folder when a job fails.
 
@@ -67,3 +68,11 @@ This pins the latest nightly of Nitro v1, checks the patches, copies the upstrea
 The `Update Nitro` workflow does this every Monday and opens a pull request. When a patch or a test fails, the pull request is a draft and shows which stage failed. When Nitro cannot be pinned, only the workflow run fails. It needs the repository setting that lets GitHub Actions create pull requests.
 
 If the update adds code from another project, add its license to `THIRD_PARTY_NOTICES.md`.
+
+## Release
+
+The packages in `packages/` always have the same version. To change it, set `version` in each `package.json`, and the version of `lynx-nitro-modules` in the peer dependencies of the other packages. `bun run test:packages` fails when they differ. Before 1.0, a minor version can break apps.
+
+The `Release` workflow runs only by hand, on `main`. It builds and checks the tarballs. With `stage` on, it also sends them to npm as staged versions. Nobody can install a staged version until a maintainer approves it with two-factor authentication, on npmjs.com or with `npm stage approve`. Approve `lynx-nitro-modules` first, because the other packages need it. Prereleases get the `next` tag.
+
+Staging needs a trusted publisher on npm for each package (workflow `release.yml`, environment `npm`) and the repository variable `NPM_RELEASE_ENABLED` set to `true`.
