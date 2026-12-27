@@ -349,7 +349,7 @@ def main():
                 return code == 1 and found == rule, text.splitlines()[0]
             def code_defect(name, check, reason):
                 kind, target = check.split()
-                exe = native.link(kind, name) if not (out / f'{kind}-{name}').exists() else out / f'{kind}-{name}'
+                exe = builds[kind, name].result()
                 if kind == 'replay':
                     code, found, text = replay(out, exe, target, *plans[target].result(), f' with {name}', 5)
                 else:
@@ -357,6 +357,9 @@ def main():
                 return code == 1 and re.search(reason, found) is not None, text[:400]
             plans = {name: plan for name, plan in plans.items() if plan.result()}
             jobs = [pool.submit(model_defect, name, *spec) for name, spec in MODEL_DEFECTS.items()]
+            # Two checks can share a program. The builds come first in the queue, so no check waits for one that has not started.
+            builds = {(check.split()[0], name): None for name, spec in CODE_DEFECTS.items() for check in spec[3]}
+            builds = {key: pool.submit(native.link, *key) for key in builds}
             jobs += [pool.submit(code_defect, name, check, reason) for name, spec in CODE_DEFECTS.items() for check, reason in spec[3].items()]
             for job in jobs:
                 found, text = job.result()
