@@ -61,6 +61,12 @@ function installTestModules(nodeModules) {
     updateTree(fresh, join(nodeModules, name));
     rmSync(fresh, { recursive: true });
   }
+  run(root, 'bun', ['run', '--cwd', 'tests/views', '--silent', 'build']);
+  const views = mkdtempSync(join(tmpdir(), 'lnm-module-'));
+  for (const path of ['nitro.json', 'package.json', 'nitrogen/generated']) cpSync(join(root, 'tests/views', path), join(views, path), { recursive: true });
+  cpSync(join(root, 'tests/ios/fixtures/nitro-view-test'), views, { recursive: true });
+  updateTree(views, join(nodeModules, 'nitro-view-test'));
+  rmSync(views, { recursive: true });
 }
 
 // Lynx's CocoaPods plugin for library autolinking, without installing it for the user.

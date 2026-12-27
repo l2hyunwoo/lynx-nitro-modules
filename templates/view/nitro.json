@@ -1,0 +1,13 @@
+{
+  "$schema": "https://nitro.margelo.com/nitro.schema.json",
+  "environment": "bare",
+  "cxxNamespace": ["badge"],
+  "apple": {
+    "moduleName": "NitroBadge"
+  },
+  "android": {
+    "namespace": ["badge"],
+    "cxxLibName": "NitroBadge"
+  },
+  "ignorePaths": ["**/node_modules"]
+}

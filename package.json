@@ -6,12 +6,14 @@
   "workspaces": [
     "packages/*",
     "apps/example",
-    "templates/module"
+    "templates/module",
+    "templates/view",
+    "tests/views"
   ],
   "scripts": {
     "sync:nitro": "node scripts/sync-nitro.mjs",
     "build:js": "bun run --filter lynx-nitro-modules build",
-    "specs:template": "bun run --filter lynx-nitro-example-module specs",
+    "specs:template": "bun run --filter 'lynx-nitro-example-*' specs",
     "build:example": "bun run build:js && bun run specs:template && bun run --filter lynx-nitro-modules-example build",
     "typecheck": "bun run build:js && bun run specs:template && bun run --filter '*' typecheck",
     "test:js": "bun run build:js && bun run --filter lynx-nitro-modules test",

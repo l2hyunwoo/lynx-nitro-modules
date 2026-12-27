@@ -32,7 +32,7 @@ SOFTWARE.
 
 ## Nitro
 
-`tests/upstream/`, the Swift files in `tests/ios/fixtures/` and the context lines in `patches/nitro-core/`, from [margelo/nitro](https://github.com/margelo/nitro).
+`tests/upstream/`, the Swift files in `tests/ios/fixtures/nitro-test*/`, `packages/lynx-nitro-modules/ios/view/`, the files that `packages/lynx-nitro-view/THIRD_PARTY_NOTICES.md` names, and the context lines in `patches/nitro-core/`, from [margelo/nitro](https://github.com/margelo/nitro).
 
 ```text
 MIT License

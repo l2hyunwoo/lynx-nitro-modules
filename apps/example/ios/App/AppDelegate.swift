@@ -45,7 +45,8 @@ final class LynxViewController: UIViewController {
     lynxView.layoutHeightMode = .exact
     lynxView.frame = view.bounds
     view.addSubview(lynxView)
-    lynxView.loadTemplate(fromURL: "main.lynx.bundle", initData: nil)
+    // The launch argument "-bundle views.lynx.bundle" opens the native views.
+    lynxView.loadTemplate(fromURL: UserDefaults.standard.string(forKey: "bundle") ?? "main.lynx.bundle", initData: nil)
   }
 }
 

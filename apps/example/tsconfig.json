@@ -8,7 +8,8 @@
     "jsxImportSource": "@lynx-js/react",
     "strict": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "paths": { "react-native": ["../../packages/lynx-nitro-modules/lib/react-native-types.d.ts"] }
   },
   "include": ["src", "lynx.config.ts"]
 }

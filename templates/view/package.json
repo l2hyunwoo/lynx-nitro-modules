@@ -1,0 +1,42 @@
+{
+  "name": "lynx-nitro-example-view",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A native view for Lynx, implemented in Swift with Nitro",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "imports": {
+    "#nitro/*": "./nitrogen/generated/shared/javascript/*.cjs"
+  },
+  "files": [
+    "*.podspec",
+    "src",
+    "apple",
+    "nitrogen/generated",
+    "lynx.lib.json",
+    "nitro.json"
+  ],
+  "scripts": {
+    "prepack": "nitrogen",
+    "specs": "nitrogen",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "nitro-core": "1.0.0-nightly.145.g8bde43445887"
+  },
+  "peerDependencies": {
+    "lynx-nitro-modules": "*",
+    "lynx-nitro-view": "*"
+  },
+  "devDependencies": {
+    "@lynx-js/react": "0.130.1",
+    "@lynx-js/types": "4.5.0",
+    "@types/react": "^18",
+    "nitrogen": "1.0.0-nightly.145.g8bde43445887",
+    "typescript": "6.0.3"
+  }
+}

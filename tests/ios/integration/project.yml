@@ -55,6 +55,8 @@ targets:
         buildPhase: resources
       - path: ../../upstream/test-runner/build/runtime-test-skips.json
         buildPhase: resources
+      - path: ../../views/dist/views.lynx.bundle
+        buildPhase: resources
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

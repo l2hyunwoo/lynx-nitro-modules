@@ -1,0 +1,8 @@
+{
+  "platforms": {
+    "ios": {
+      "sourceDir": "apple",
+      "podspecPath": "NitroBadge.podspec"
+    }
+  }
+}

@@ -15,7 +15,7 @@ const NATIVE_REQUIRED = ['LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'lynx
   'android/src/main/AndroidManifest.xml'];
 export const PACKAGES = {
   'lynx-nitro-modules': {
-    files: [...NATIVE_FILES, /^(lib|src)\//, /^android\/vendor\/(jsi|node-api|patched)\//, /^ios\/(modules|vendor)\//, /^ios\/\w+\.rb$/],
+    files: [...NATIVE_FILES, /^(lib|src)\//, /^android\/vendor\/(jsi|node-api|patched)\//, /^ios\/(modules|vendor|view)\//, /^ios\/\w+\.rb$/],
     required: [...NATIVE_REQUIRED, 'LynxNitro.podspec', 'NitroModules.podspec', 'ios/pods.rb', 'ios/nitro_module.rb', 'android/consumer-rules.pro',
       'android/vendor/jsi/jsi/jsi.cpp', 'android/vendor/node-api/node_api.h', 'android/vendor/patched/node-api-jsi/src/NodeApiJsiRuntime.cpp',
       'android/vendor/patched/nitro-core/native/cpp/include/NitroModules/HybridObject.hpp',
@@ -24,12 +24,13 @@ export const PACKAGES = {
       'ios/vendor/simdutf-swift/simdutf/include/simdutf.h',
       ...['nitro-core', 'node-api-jsi', 'node-api-jsi/node-api', 'jsi', 'simdutf-swift'].map((name) => `ios/vendor/${name}/LICENSE`)],
     // Everything on disk here must be published, except for `unused` and the backups that `patch` leaves.
-    complete: ['cpp', 'lib', 'src', 'android/src', 'android/vendor', 'ios/src', 'ios/modules', 'ios/vendor'],
+    complete: ['cpp', 'lib', 'src', 'android/src', 'android/vendor', 'ios/src', 'ios/modules', 'ios/vendor', 'ios/view'],
     unused: [/^android\/vendor\/patched\/nitro-core\/native\/apple\//, /_win\.cpp$/, /JSIDynamic\.(cpp|h)$/, /jsilib-windows\.cpp$/],
   },
   'lynx-nitro-view': {
     files: [...NATIVE_FILES, /^android\/include\//, /^ios\/include\//],
-    required: [...NATIVE_REQUIRED, 'LynxNitroView.podspec'],
+    // It does not support Android yet.
+    required: [...NATIVE_REQUIRED.filter((file) => !file.startsWith('android/')), 'LynxNitroView.podspec'],
     complete: ['cpp', 'android/src', 'android/include', 'ios/src', 'ios/include'],
     unused: [],
   },
