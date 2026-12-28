@@ -1,0 +1,51 @@
+plugins {
+  id 'com.android.application'
+  id 'org.jetbrains.kotlin.android'
+}
+
+def bundle = file('../../dist/main.lynx.bundle')
+def bundleAssets = layout.buildDirectory.dir('generated/bundle-assets')
+def copyBundle = tasks.register('copyBundle', Copy) {
+  from bundle
+  into bundleAssets
+  doFirst { if (!bundle.isFile()) throw new GradleException('Run `bun run build:example` first.') }
+}
+tasks.named('preBuild') { dependsOn copyBundle }
+
+android {
+  namespace 'io.github.l2hyunwoo.lynx.nitro.example'
+  compileSdk 35
+  ndkVersion '27.1.12297006'
+  defaultConfig {
+    applicationId 'io.github.l2hyunwoo.lynx.nitro.example'
+    minSdk 24
+    targetSdk 35
+    testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    ndk { abiFilters 'arm64-v8a', 'x86_64' }
+  }
+  testBuildType findProperty('lynxNitro.testBuildType') ?: 'debug'
+  buildTypes {
+    release {
+      signingConfig signingConfigs.debug
+      minifyEnabled true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+      if (testBuildType == 'release') proguardFile 'tested-app-rules.pro'
+      testProguardFiles 'test-rules.pro'
+    }
+  }
+  sourceSets { main { assets.srcDir bundleAssets } }
+  packaging { jniLibs { pickFirsts += ['**/libc++_shared.so', '**/libfbjni.so', '**/libNitroModules.so'] } }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = '17' }
+}
+
+dependencies {
+  implementation 'org.lynxsdk.lynx:lynx:4.3.0'
+  implementation 'org.lynxsdk.lynx:lynx-jssdk:4.3.0'
+  implementation 'org.lynxsdk.lynx:primjs:4.3.0'
+  androidTestImplementation 'androidx.test:runner:1.6.2'
+  androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}

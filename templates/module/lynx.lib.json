@@ -1,5 +1,8 @@
 {
   "platforms": {
+    "android": {
+      "packageName": "com.margelo.nitro.example"
+    },
     "ios": {
       "sourceDir": "apple",
       "podspecPath": "NitroExample.podspec"
