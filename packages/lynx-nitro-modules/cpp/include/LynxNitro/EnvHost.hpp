@@ -34,6 +34,8 @@ class EnvHost {
   // Installs Nitro on the first attach of `env` and returns the existing host afterwards, even if it is released.
   // `resolver` resolves Node-API functions for this env and must outlive the env.
   static EnvHost& attach(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver);
+  // The same, but work for the JS thread goes through `post`. Use it when the host of `env` never runs threadsafe functions.
+  static EnvHost& attach(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver, TaskPoster post);
   static EnvHost* find(napi_env env);
 
   // Starts the two-phase detach once. From another thread the site is OtherThread.
@@ -65,7 +67,7 @@ class EnvHost {
   Clock::time_point detachStartedAt, dataClearedAt, runtimeDestroyedAt;
 
  private:
-  EnvHost(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver);
+  EnvHost(napi_env env, Microsoft::NodeApiJsi::IFuncResolver& resolver, TaskPoster post);
   void releaseRuntime();
   static void onEnvCleanup(void* data);
 

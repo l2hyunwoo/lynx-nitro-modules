@@ -1,5 +1,5 @@
 // Runs the real code along paths of the model and compares the state after every step. Usage: replay <paths file> <seconds before a hang>
-// run.py writes the file: "path <a|s per producer>" starts a path, then one "<action> <argument> <state>" per line.
+// run.py writes the file: "path <a|s per producer> <function|posted>" starts a path, then one "<action> <argument> <state>" per line.
 #include "engine.hpp"
 #include <cstdio>
 #include <cstdlib>
@@ -91,6 +91,7 @@ struct lynxnitro::ReplayAccess {
     for (bool flag : {d.acceptingRequests_, bool(d.onQuiescent_), d.closed_, d.draining_, d.released_, d.runtimeGone_}) out += flag ? '1' : '0';
     return out + ",L" + std::to_string(d.requests_) + ",Q" + std::to_string(d.queue_.size()) + ",K" + std::to_string(d.cancelled_.size());
   }
+  static bool released(HostDispatcher& d) { return d.released_; }
   static bool detached(EnvHost& host) { return host.detached_; }
   static void cleanup(EnvHost& host) { EnvHost::onEnvCleanup(&host); }
 };
@@ -108,13 +109,14 @@ struct Path {
   std::unique_ptr<Engine> engine;
   Actor& js;
 
-  Path(std::map<std::string, std::unique_ptr<Actor>>& actors, const std::string& kinds) : actors(actors), js(actor("js")) {
+  Path(std::map<std::string, std::unique_ptr<Actor>>& actors, const std::string& kinds, bool posted) : actors(actors), js(actor("js")) {
     for (char kind : kinds) {
       producers.push_back(std::make_unique<Producer>());
       producers.back()->sync = kind == 's';
     }
     gFree = true;
-    js.start([this] { engine = std::make_unique<Engine>(); });
+    js.start([this, posted] { engine = std::make_unique<Engine>(posted); });
+    engine->scopesFail = gSmall;
     gFree = false;
   }
   Actor& actor(const std::string& name) {
@@ -157,7 +159,13 @@ struct Path {
       call([this, p] { submit(*p); });
       settle(*p);
     } else if (action == "SubmitWake") {
+      const size_t before = e->calls;
       a.step(p->sync);
+      // runSync blocks after the wake, and a turn is posted only after the unlock that ends the step.
+      if (p->sync && e->posted && !ReplayAccess::released(*e->dispatcher)) {
+        std::unique_lock lock(e->mutex);
+        e->called.wait_for(lock, std::chrono::seconds(gPatience), [&] { return e->calls > before; });
+      }
       p->waiting = p->sync;
     } else if (action == "SyncReturns") {
       std::unique_lock lock(gMutex);
@@ -174,14 +182,16 @@ struct Path {
     } else if (action == "DetachClaim") {
       if (arg == "drain") call([e] { e->host->detachGracefully(); });
       else call([e, site = arg == "other" ? DetachSite::OtherThread : DetachSite::Lifecycle] { e->host->detach(site); });
-    } else if (action == "Step") {
-      if (!e->takeCall()) fail("no call of the threadsafe function is queued");
-      js.start([e] { e->runCall(); });
+    } else if (action == "PostedTurn" || (action == "Step" && !e->posted)) {
+      js.start([e, turn = takeCall()] { e->runCall(turn); });
       js.step();
     } else if (action == "PumpTerminating") {
-      if (!e->takeCall()) fail("no call of the threadsafe function is queued");
       e->state = Engine::Terminating;
-      js.start([e] { e->runCall(); });
+      js.start([e, turn = takeCall()] { e->runCall(turn); });
+      if (e->posted) js.step();
+    } else if (action == "LateTurn") {
+      actor("stray").start(takeCall());
+      actor("stray").step();
     } else if (action == "EnvCleanup") {
       js.start([e] { e->end(); });
     } else { // every other action continues the call its thread is in
@@ -189,14 +199,20 @@ struct Path {
     }
   }
 
+  std::function<void()> takeCall() {
+    auto call = engine->takeCall();
+    if (!call) fail("no call of the threadsafe function and no posted turn is queued");
+    return call;
+  }
+
   std::string state() {
     std::lock_guard lock(gMutex);
     auto& e = *engine;
     const bool dead = e.state == Engine::Dead;
     std::ostringstream out;
-    out << ReplayAccess::flags(*e.dispatcher) << ",T" << (dead ? "-" : std::to_string(e.calls)) << ",D"
+    out << ReplayAccess::flags(*e.dispatcher) << ",T" << (dead && !e.posted ? "-" : std::to_string(e.calls)) << ",D"
         << (dead ? "-" : ReplayAccess::detached(*e.host) ? "1" : "0") << ",R" << e.runtimeAlive << ",F"
-        << (dead ? "-" : e.functionReleased ? "0" : "1") << ",E" << !dead;
+        << (dead ? "-" : e.handedBack() ? "0" : "1") << ",E" << !dead;
     for (size_t i = 0; i < producers.size(); ++i) {
       auto& p = *producers[i];
       out << ",p" << i + 1 << ":" << bool(p.lease) << p.running << p.ran << p.cancelled << p.live << letter("p" + std::to_string(i + 1), p.waiting);
@@ -227,6 +243,12 @@ struct Path {
     }
     for (auto& p : producers) p->lease.reset();
     if (e->state != Engine::Dead) js.start([e] { e->end(); });
+    // The turns that are left must keep the dispatcher alive themselves.
+    const std::weak_ptr<HostDispatcher> dispatcher = std::exchange(e->dispatcher, {});
+    while (auto turn = e->takeCall()) {
+      if (dispatcher.expired()) fail("the dispatcher died before a posted turn");
+      actor("stray").start(std::move(turn));
+    }
     const bool abandoned = e->runtimeAlive;
     for (auto& p : producers) {
       settle(*p);
@@ -257,7 +279,7 @@ int main(int argc, char** argv) {
       trail.clear();
       gWhere = "path " + std::to_string(++paths);
       gSmall = paths % 2;
-      path = std::make_unique<Path>(actors, arg);
+      path = std::make_unique<Path>(actors, arg, expected == "posted");
       continue;
     }
     ++steps;

@@ -3,11 +3,14 @@ const { Worker, isMainThread, parentPort, workerData } = require('node:worker_th
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function runWorker() {
+  const { site, poster } = workerData;
+  globalThis.__usePoster = poster;
   const addon = require(process.env.LNM_ADDON);
+  if (poster) setInterval(addon.runPosted, 1).unref();
   const observations = { calls: 0, value: null, error: null, reactionBeforeRelease: false };
   globalThis.__gracefulOk = () => { observations.calls++; return 42; };
   globalThis.__gracefulError = () => { observations.calls++; throw new Error('original failure'); };
-  if (workerData === 'shutdown') {
+  if (site === 'shutdown') {
     addon.gracefulStart('empty-init');
     addon.requestStart();
     addon.shutdown();
@@ -33,7 +36,7 @@ async function runWorker() {
     parentPort.postMessage({ value, beforeRelease, native: addon.gracefulResult(), stats: addon.stats() });
     return;
   }
-  addon.gracefulStart(workerData);
+  addon.gracefulStart(site);
   globalThis.__gracefulOkPromise?.then((value) => {
     observations.value = value;
     observations.reactionBeforeRelease = !addon.stats().released;
@@ -48,17 +51,19 @@ async function runWorker() {
 async function main() {
   const { addon, check, finish } = require('./harness.cjs');
   const observed = {};
-  for (const site of ['task', 'other', 'reentrant', 'empty', 'mixed', 'shutdown']) {
-    observed[site] = await new Promise((resolve, reject) => {
-      const worker = new Worker(__filename, { workerData: site });
+  const sites = ['task', 'other', 'reentrant', 'empty', 'mixed', 'shutdown'];
+  for (const [site, poster] of [...sites.map((site) => [site, false]), ...sites.map((site) => [site, true])]) {
+    const name = poster ? `${site} with a poster` : site;
+    observed[name] = await new Promise((resolve, reject) => {
+      const worker = new Worker(__filename, { workerData: { site, poster } });
       let result;
       worker.on('message', (value) => { result = value; });
       worker.on('error', reject);
       worker.on('exit', (code) => code === 0 && result ? resolve(result) : reject(new Error(`worker exit ${code}`)));
     });
-    const r = observed[site];
+    const r = observed[name];
     if (site === 'shutdown') {
-      check('shutdown: gate, producer wait, Promise reaction and release', () => {
+      check(`${name}: gate, producer wait, Promise reaction and release`, () => {
         assert.equal(r.value, 73);
         assert.equal(r.beforeRelease, true);
         assert.equal(r.native.followups, 1);
@@ -69,7 +74,7 @@ async function main() {
       continue;
     }
     if (site === 'empty') {
-      check('empty: repeated graceful detach releases without running work', () => {
+      check(`${name}: repeated graceful detach releases without running work`, () => {
         assert.equal(r.calls, 0);
         assert.equal(r.stats.released, 1);
         assert.equal(r.stats.leaks, 0);
@@ -77,19 +82,19 @@ async function main() {
       });
       continue;
     }
-    check(`${site}: queued callbacks and original errors reach JS`, () => {
+    check(`${name}: queued callbacks and original errors reach JS`, () => {
       assert.equal(r.calls, 2);
       assert.equal(r.value, 42);
       assert.match(r.error, /original failure/);
       assert.equal(r.unexpected, undefined);
     });
-    check(`${site}: reactions and followup finish before release`, () => {
+    check(`${name}: reactions and followup finish before release`, () => {
       assert.equal(r.reactionBeforeRelease, true);
       assert.equal(r.native.ready, 2);
       assert.equal(r.native.followups, 1);
       assert.equal(r.stats.released, 1);
     });
-    check(`${site}: captures die on owner thread before runtime`, () => {
+    check(`${name}: captures die on owner thread before runtime`, () => {
       assert.equal(r.native.destroyed, 1);
       assert.equal(r.native.offThread, 0);
       assert.equal(r.native.afterRelease, 0);

@@ -57,6 +57,7 @@ add_library(lynx_nitro_desktop MODULE
   cpp/probes-cancel.cpp
   cpp/probes-graceful.cpp
   cpp/probes-delivery.cpp
+  cpp/probes-poster.cpp
   cpp/probes-teardown.cpp
   cpp/probes-finalizer.cpp
   cpp/probes-runtime-teardown.cpp

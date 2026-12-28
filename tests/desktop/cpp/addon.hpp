@@ -37,6 +37,9 @@ DesktopResolver& resolver();
 // The next addon load on this thread attaches its env with this resolver instead of resolver().
 void attachNextEnvWith(Microsoft::NodeApiJsi::IFuncResolver* next);
 
+// A poster if the env asked for one with the global `__usePoster`, else empty.
+TaskPoster posterFor(napi_env env);
+
 const char* buildProbe();
 
 struct Export {

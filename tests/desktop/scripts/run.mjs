@@ -17,6 +17,7 @@ export const SUITES = {
   cancel: { budget_s: 60 },
   'graceful-detach': { budget_s: 30 },
   delivery: { budget_s: 120 },
+  poster: { budget_s: 30 },
   // Detach must never wait on its producers, so the whole suite finishes within 10 s.
   'teardown-sync': { budget_s: 10 },
   'reentrant-host': { budget_s: 30 },

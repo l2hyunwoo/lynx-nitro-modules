@@ -1,9 +1,10 @@
-// A JS environment without an engine: Node's threadsafe-function queue, one JSI runtime, and rules about who may use them.
+// A JS environment without an engine: Node's threadsafe-function queue or a TaskPoster, one JSI runtime, and rules about who may use them.
 // The real HostDispatcher.cpp, MicrotaskCheckpoint.cpp and EnvHost.cpp run on it.
 #pragma once
 #include <LynxNitro/EnvHost.hpp>
 #include <atomic>
 #include <condition_variable>
+#include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -15,8 +16,8 @@
 struct Engine {
   enum State { Alive, Terminating, Dead };
 
-  // Attaches the host. The calling thread becomes the JS thread.
-  Engine();
+  // Attaches the host, with a TaskPoster if `posted`. The calling thread becomes the JS thread.
+  explicit Engine(bool posted);
   Engine(const Engine&) = delete;
 
   napi_env env() { return reinterpret_cast<napi_env>(this); }
@@ -24,15 +25,18 @@ struct Engine {
   // JSI values may still be destroyed, on the JS thread only.
   bool usable() const { return runtimeAlive && state == Alive && !ending; }
 
-  // Takes one queued call of the threadsafe function; false if there is none.
-  bool takeCall();
+  // Takes one queued call of the threadsafe function, or one posted turn; empty if there is none.
+  std::function<void()> takeCall();
   // Runs a taken call on the JS thread, with the callback scope's rules.
-  void runCall();
+  void runCall(const std::function<void()>& call);
+  // The host has given back everything it holds in the environment. A posted host holds only the microtask function.
+  bool handedBack() const { return posted ? references == 0 : functionReleased; }
   // Runs the cleanup hook and ends the environment.
   void end();
   // The threadsafe function was released and its queue is empty, so its finalizer runs.
   void finalizeFunction();
 
+  const bool posted;
   const std::thread::id js = std::this_thread::get_id();
   std::atomic<State> state{Alive};
   std::atomic<bool> runtimeAlive{true};
@@ -42,10 +46,11 @@ struct Engine {
   lynxnitro::EnvHost* host = nullptr; // owned by the environment
   std::shared_ptr<lynxnitro::HostDispatcher> dispatcher;
 
-  // The threadsafe function.
+  // The threadsafe function, or the posted turns.
   std::mutex mutex;
   std::condition_variable called;
   size_t calls = 0;
+  std::deque<std::function<void()>> turns;
   bool functionReleased = false;
   void* context = nullptr;
   void* finalizeData = nullptr;
@@ -53,6 +58,8 @@ struct Engine {
   napi_threadsafe_function_call_js callJs = nullptr;
 
   int references = 0;
+  int scopes = 0; // open handle scopes
+  bool scopesFail = false; // whether a terminating environment refuses a handle scope
   napi_callback emptyFunction = nullptr;
   napi_cleanup_hook cleanupHook = nullptr;
   void* cleanupData = nullptr;

@@ -8,15 +8,18 @@ CONSTANTS Producers,     \* each holds one lease and submits one completion
           Shuts,         \* whether some thread calls EnvHost::shutdown
           Detachers,     \* calls that end the host early, at any time and in any order, see DetacherNames
           EnvEnds,       \* whether the environment can end at any time, also without a detach
+          Poster,        \* whether work goes through a TaskPoster instead of a threadsafe function
           Broken         \* "none" or a named defect, see Defects
 Lifecycle == {"lifecycle", "shared"}                    \* detach(Lifecycle) by the first and second listener of an env
 DetacherNames == Lifecycle \cup {"other", "drain"}      \* detach(OtherThread), detachGracefully() from any thread
 Defects == {"none", "lease-end-no-wake", "ignore-leases", "lease-ends-before-submit", "late-closure-ignores-release-window",
-            "second-detach-ignored", "close-cancels-running", "released-set-late", "abandon-forgets-queue", "abandon-keeps-waking"}
+            "second-detach-ignored", "close-cancels-running", "released-set-late", "abandon-forgets-queue", "abandon-keeps-waking",
+            "posted-turn-skips-check"}
 ASSUME Broken \in Defects /\ SyncProducers \subseteq Producers /\ Detachers \subseteq DetacherNames
 
 VARIABLES accepting, armed, closed, draining, released, gone, \* acceptingRequests_, onQuiescent_, ..., runtimeGone_
           detached, leases, queue, kept, tokens,              \* kept: closures in cancelled_, or leaked by abandon()
+                                                              \* tokens: queued calls of the function, or posted turns
           alive, function, env,                               \* the JSI runtime, the threadsafe function, the napi_env
           job, prod, js, current, owner, det, fault
 flags == <<accepting, armed, closed, draining, released, gone>>
@@ -32,8 +35,9 @@ Init == /\ accepting = TRUE /\ armed = FALSE /\ closed = FALSE /\ draining = FAL
         /\ js = "idle" /\ current = None /\ owner = "ready" /\ det = [d \in Detachers |-> "ready"] /\ fault = None
 
 Range(s) == {s[i] : i \in 1..Len(s)}
+\* A posted turn is handed over after the unlock, so it can arrive later than here. That is the same as a turn that waits.
 Wake == /\ tokens' = IF released THEN tokens ELSE tokens + 1
-        /\ fault' = IF ~released /\ ~function THEN "dead-function" ELSE fault
+        /\ fault' = IF ~released /\ ~function /\ ~Poster THEN "dead-function" ELSE fault
 \* Cancels every queued job. The notices run after the unlock in the code, but nothing else can settle these jobs.
 CancelQueue == LET cancelled == Range(queue) \cup (IF Broken = "close-cancels-running" /\ js = "task" THEN {current} ELSE {})
                IN job' = [p \in Producers |-> IF p \in cancelled THEN "cancelled" ELSE job[p]]
@@ -116,10 +120,15 @@ DetachWake(d) ==
 
 \* ---- JS thread: HostDispatcher::step ----
 Quiet == Broken = "ignore-leases" \/ leases = 0
+PostedTurn == \* HostDispatcher::postedTurn, before it uses the env
+  /\ Poster /\ js = "idle" /\ env = "alive" /\ tokens > 0 /\ tokens' = tokens - 1
+  /\ js' = IF released THEN "idle" ELSE "entering"
+  /\ UNCHANGED <<flags, detached, leases, queue, kept, world, job, prod, current, owner, det, fault>>
 Step ==
-  /\ js = "idle" /\ env = "alive" /\ tokens > 0 /\ tokens' = tokens - 1
+  /\ IF Poster THEN js = "entering" /\ UNCHANGED tokens
+     ELSE js = "idle" /\ env = "alive" /\ tokens > 0 /\ tokens' = tokens - 1
   /\ IF released \/ (~closed /\ ~(armed /\ Quiet) /\ ~draining /\ queue = <<>>)
-       THEN UNCHANGED <<js, armed, queue, current, closed, job>>
+       THEN js' = "idle" /\ UNCHANGED <<armed, queue, current, closed, job>>
      ELSE IF ~closed /\ armed /\ Quiet
        THEN js' = "quiescent" /\ armed' = FALSE /\ UNCHANGED <<queue, current, closed, job>>
      ELSE IF ~closed /\ queue # <<>>
@@ -159,8 +168,10 @@ RuntimeDies == \* EnvHost::releaseRuntime, called by onRelease_
   /\ js = "destroying" /\ js' = "destroyed" /\ alive' = FALSE
   /\ UNCHANGED <<flags, detached, leases, queue, kept, tokens, function, env, job, prod, current, owner, det, fault>>
 RuntimeGone == \* sets runtimeGone_, destroys late closures, disposes the microtask function
-  /\ js = "destroyed" /\ js' = "unhooking" /\ gone' = TRUE /\ kept' = {}
-  /\ UNCHANGED <<accepting, armed, closed, draining, released, detached, leases, queue, tokens, world, job, prod, current, owner, det, fault>>
+  /\ js = "destroyed" /\ gone' = TRUE /\ kept' = {}
+  \* A posted host has no threadsafe function to release, so its release ends here.
+  /\ IF Poster THEN js' = "idle" /\ function' = FALSE /\ Return ELSE js' = "unhooking" /\ UNCHANGED <<function, det>>
+  /\ UNCHANGED <<accepting, armed, closed, draining, released, detached, leases, queue, tokens, alive, env, job, prod, current, owner, fault>>
 ReleaseFunction ==
   /\ js = "unhooking" /\ js' = "idle" /\ function' = FALSE /\ Return
   /\ UNCHANGED <<flags, detached, leases, queue, kept, tokens, alive, env, job, prod, current, owner, fault>>
@@ -169,7 +180,7 @@ ReleaseFunction ==
 HostCallsReturned == owner # "stopped" /\ \A d \in Detachers: det[d] \in {"ready", "done"}
 PumpTerminating ==
   /\ EnvEnds /\ js = "idle" /\ env = "alive" /\ tokens > 0 /\ tokens' = tokens - 1
-  /\ env' = "terminating" /\ js' = "ending"
+  /\ env' = "terminating" /\ js' = IF Poster /\ released THEN "idle" ELSE "ending"
   /\ UNCHANGED <<flags, detached, leases, queue, kept, alive, function, job, prod, current, owner, det, fault>>
 EnvCleanup ==
   /\ EnvEnds /\ js = "idle" /\ env \in {"alive", "terminating"} /\ HostCallsReturned
@@ -188,13 +199,18 @@ Abandon == \* the closures leak: JSI values in them cannot die safely
   /\ IF Broken = "abandon-forgets-queue" THEN UNCHANGED <<queue, job>> ELSE queue' = <<>> /\ CancelQueue
   /\ UNCHANGED <<accepting, armed, draining, detached, leases, tokens, alive, prod, current, owner, det, fault>>
 
+LateTurn == \* a posted turn that runs after the env ended, on any thread
+  /\ Poster /\ env = "dead" /\ tokens > 0 /\ tokens' = tokens - 1
+  /\ fault' = IF ~released \/ Broken = "posted-turn-skips-check" THEN "dead-env" ELSE fault
+  /\ UNCHANGED <<flags, detached, leases, queue, kept, world, job, prod, js, current, owner, det>>
+
 ProducerStep(p) == BeginRequest(p) \/ Submit(p) \/ SubmitWake(p) \/ SyncReturns(p) \/ EndLease(p) \/ EndLeaseWake(p)
-JsStep == \/ Step \/ QuiescentClaim \/ QuiescentDrain \/ FinishTask \/ CheckDraining \/ JsWake
+JsStep == \/ PostedTurn \/ Step \/ QuiescentClaim \/ QuiescentDrain \/ FinishTask \/ CheckDraining \/ JsWake
           \/ Release \/ RuntimeDies \/ RuntimeGone \/ ReleaseFunction \/ AbandonCheck \/ Abandon
 DetachStep(d) == DetachClose(d) \/ DrainClose(d) \/ DetachWake(d)
 Next == \/ \E p \in Producers: ProducerStep(p)
         \/ \E d \in Detachers: DetachClaim(d) \/ DetachStep(d)
-        \/ Shutdown \/ ShutdownWake \/ JsStep \/ PumpTerminating \/ EnvCleanup
+        \/ Shutdown \/ ShutdownWake \/ JsStep \/ PumpTerminating \/ EnvCleanup \/ LateTurn
 \* Fairness: the JS thread keeps running, and producers and started host calls finish. Nothing forces a call or an env end.
 Spec == /\ Init /\ [][Next]_vars /\ WF_vars(JsStep) /\ WF_vars(ShutdownWake)
         /\ \A p \in Producers: WF_vars(ProducerStep(p))
@@ -213,6 +229,8 @@ ClosuresDieWithRuntime == (~function /\ ~Abandoned) => kept = {}
 NoTaskAfterRelease == released => js \notin {"task", "finishing"}
 \* No thread uses the threadsafe function after its release or after the env.
 NoDeadFunctionCall == fault # "dead-function"
+\* A posted turn does not use an env that ended.
+NoTurnInDeadEnv == fault # "dead-env"
 \* A lifecycle detach returns only when the runtime and every Node-API resource are released: the env can end next.
 LifecycleDetachReleases == env # "alive" \/ \A d \in Detachers \cap Lifecycle: det[d] = "done" => ~alive /\ ~function /\ gone
 \* ---- progress ----

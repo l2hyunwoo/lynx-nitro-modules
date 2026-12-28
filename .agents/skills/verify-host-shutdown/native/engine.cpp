@@ -12,24 +12,48 @@ static Engine& js(napi_env env, const char* what) {
   if (engine.state == Engine::Dead) fail(std::string(what) + " called after the environment ended");
   return engine;
 }
+static Engine& value(napi_env env, const char* what) {
+  auto& engine = js(env, what);
+  if (!engine.scopes) fail(std::string(what) + " made a value without a handle scope");
+  return engine;
+}
 template <typename Handle>
 static Handle handle() { return reinterpret_cast<Handle>(0x10); }
 
-Engine::Engine() {
+Engine::Engine(bool posted) : posted(posted) {
   static Microsoft::NodeApiJsi::IFuncResolver resolver;
-  host = &lynxnitro::EnvHost::attach(env(), resolver);
+  ++scopes;
+  if (posted) {
+    host = &lynxnitro::EnvHost::attach(env(), resolver, [this](std::function<void()> turn) {
+      std::lock_guard lock(mutex);
+      turns.push_back(std::move(turn));
+      ++calls;
+      called.notify_one();
+    });
+  } else {
+    host = &lynxnitro::EnvHost::attach(env(), resolver);
+  }
+  --scopes;
   dispatcher = host->dispatcher();
 }
 
-bool Engine::takeCall() {
+std::function<void()> Engine::takeCall() {
   std::lock_guard lock(mutex);
-  if (!calls) return false;
+  if (!calls) return {};
   --calls;
-  return true;
+  if (!posted) return [this] { callJs(env(), nullptr, context, nullptr); };
+  auto turn = std::move(turns.front());
+  turns.pop_front();
+  return turn;
 }
 
-void Engine::runCall() {
-  callJs(env(), nullptr, context, nullptr);
+void Engine::runCall(const std::function<void()>& call) {
+  // Node opens a handle scope for a threadsafe function. Nobody does it for a posted turn.
+  const int around = posted ? 0 : 1;
+  scopes = around;
+  call();
+  if (scopes != around) fail("a turn left a handle scope open");
+  scopes = 0;
   if (microtasksQueued && state == Alive) fail("microtasks of a task did not run before the next task");
 }
 
@@ -45,7 +69,7 @@ void Engine::end() {
   {
     std::lock_guard lock(mutex);
     state = Dead;
-    calls = 0;
+    if (!posted) calls = 0; // posted turns belong to the poster, which may still run them
   }
   finalizeFunction();
 }
@@ -95,6 +119,7 @@ void margelo::nitro::install(facebook::jsi::Runtime& runtime, std::shared_ptr<Di
 napi_status napi_create_threadsafe_function(napi_env env, napi_value, napi_value, napi_value, size_t, size_t, void* data, napi_finalize finalize,
                                             void* context, napi_threadsafe_function_call_js callJs, napi_threadsafe_function* out) {
   auto& engine = js(env, "napi_create_threadsafe_function");
+  if (engine.posted) fail("a posted host created a threadsafe function");
   engine.finalizeData = data;
   engine.finalize = finalize;
   engine.context = context;
@@ -134,7 +159,7 @@ napi_status napi_strict_equals(napi_env env, napi_value, napi_value, bool* same)
   return js(env, "napi_strict_equals").state == Engine::Alive ? napi_ok : napi_generic_failure;
 }
 napi_status napi_create_function(napi_env env, const char*, size_t, napi_callback callback, void*, napi_value* out) {
-  js(env, "napi_create_function").emptyFunction = callback;
+  value(env, "napi_create_function").emptyFunction = callback;
   *out = handle<napi_value>();
   return napi_ok;
 }
@@ -157,15 +182,28 @@ napi_status napi_call_function(napi_env env, napi_value, napi_value, size_t, con
 }
 template <typename Out>
 static napi_status give(napi_env env, const char* what, Out* out, Out value = {}) {
-  js(env, what);
+  ::value(env, what);
   *out = value;
   return napi_ok;
 }
 napi_status napi_create_string_utf8(napi_env env, const char*, size_t, napi_value* out) { return give(env, "napi_create_string_utf8", out); }
 napi_status napi_get_undefined(napi_env env, napi_value* out) { return give(env, "napi_get_undefined", out); }
-napi_status napi_open_handle_scope(napi_env env, napi_handle_scope* out) { return give(env, "napi_open_handle_scope", out); }
-napi_status napi_close_handle_scope(napi_env env, napi_handle_scope) { js(env, "napi_close_handle_scope"); return napi_ok; }
-napi_status napi_is_exception_pending(napi_env env, bool* out) { return give(env, "napi_is_exception_pending", out); }
+napi_status napi_open_handle_scope(napi_env env, napi_handle_scope* out) {
+  auto& engine = js(env, "napi_open_handle_scope");
+  if (engine.scopesFail && engine.state != Engine::Alive) return napi_generic_failure;
+  ++engine.scopes;
+  *out = handle<napi_handle_scope>();
+  return napi_ok;
+}
+napi_status napi_close_handle_scope(napi_env env, napi_handle_scope) {
+  if (--js(env, "napi_close_handle_scope").scopes < 0) fail("a handle scope was closed twice");
+  return napi_ok;
+}
+napi_status napi_is_exception_pending(napi_env env, bool* out) {
+  js(env, "napi_is_exception_pending");
+  *out = false;
+  return napi_ok;
+}
 napi_status napi_get_reference_value(napi_env env, napi_ref, napi_value* out) { return give(env, "napi_get_reference_value", out, handle<napi_value>()); }
 napi_status napi_get_and_clear_last_exception(napi_env env, napi_value* out) { return give(env, "napi_get_and_clear_last_exception", out); }
 napi_status napi_coerce_to_string(napi_env env, napi_value, napi_value* out) { return give(env, "napi_coerce_to_string", out); }

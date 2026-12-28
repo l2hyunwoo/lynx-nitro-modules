@@ -1,4 +1,4 @@
-// Runs the real code under random thread schedules. Usage: check <rounds> <seed> <graceful|detach> <seconds before a hang>
+// Runs the real code under random thread schedules. Usage: check <rounds> <seed> <[posted-]graceful|[posted-]detach> <seconds before a hang>
 #include "engine.hpp"
 #include <chrono>
 #include <cstdio>
@@ -11,8 +11,9 @@ using Clock = std::chrono::steady_clock;
 static std::atomic<unsigned> gRound{0};
 static std::atomic<const char*> gMode{""};
 static bool gSmall = false; // see closureOf
+static bool gPosted = false; // the host has a TaskPoster
 void fail(const std::string& what) {
-  std::fprintf(stderr, "BROKEN %s (mode %s, round %u)\n", what.c_str(), gMode.load(), gRound.load());
+  std::fprintf(stderr, "BROKEN %s (mode %s%s, round %u)\n", what.c_str(), gPosted ? "posted-" : "", gMode.load(), gRound.load());
   std::_Exit(1);
 }
 namespace lynxnitro { void stepPoint(const char*) {} }
@@ -39,7 +40,8 @@ struct Round {
 
 static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patience) {
   Round r;
-  Engine e;
+  Engine e(gPosted);
+  e.scopesFail = rng() % 2;
   auto dispatcher = e.dispatcher;
   auto& host = *e.host;
   const bool graceful = mode == Graceful || mode == DrainOnly;
@@ -191,30 +193,32 @@ static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patienc
       if (mode == DetachLifecycle || mode == LynxDetach) {
         if (rng() % 2) host.detach(DetachSite::InTask); // a detach that has not released yet
         host.detach(DetachSite::Lifecycle);
-        if (e.runtimeAlive || !e.functionReleased) fail("a lifecycle detach returned before the release");
+        if (e.runtimeAlive || !e.handedBack()) fail("a lifecycle detach returned before the release");
       } else if (mode == EnvTerminates) {
         e.state = Engine::Terminating;
-        if (e.takeCall()) e.runCall();
+        if (auto call = e.takeCall()) e.runCall(call);
       }
       if (mode != DetachLifecycle) e.end();
     }
-    bool call = false, done = false;
+    bool done = false;
     {
       std::unique_lock lock(e.mutex);
-      e.called.wait_for(lock, std::chrono::microseconds(200), [&] { return e.calls || e.functionReleased; });
-      if (e.calls) { --e.calls; call = true; }
-      else if ((e.functionReleased || e.state == Engine::Dead) && threadsLeft == 0) done = true;
+      e.called.wait_for(lock, std::chrono::microseconds(200), [&] { return e.calls || e.handedBack(); });
+      done = !e.calls && (e.handedBack() || e.state == Engine::Dead) && threadsLeft == 0;
     }
-    if (call) {
+    auto call = e.takeCall();
+    if (call && e.state == Engine::Dead) {
+      if (rng() % 2) threads.emplace_back(std::move(call)); // a late turn; the others are dropped
+    } else if (call) {
       const int before = r.ran + r.plainRan;
-      e.runCall();
+      e.runCall(call);
       if (r.ran + r.plainRan > before + 1) fail("two tasks ran in one call of the threadsafe function");
     }
     if (done) break;
     if (Clock::now() > deadline) fail(dispatcher->released() ? "a producer never finished" : "shutdown never reached release");
   }
   for (auto& t : threads) t.join();
-  if (e.functionReleased) e.finalizeFunction();
+  if (e.handedBack()) e.finalizeFunction();
   const bool abandoned = e.runtimeAlive;
   if (abandoned && mode != EnvEnds && mode != EnvTerminates) fail("the runtime was never released");
   if (e.state != Engine::Dead) e.end();
@@ -226,10 +230,12 @@ static void playRound(Mode mode, std::mt19937& rng, std::chrono::seconds patienc
 }
 
 int main(int argc, char** argv) {
-  if (argc < 5) { std::fprintf(stderr, "usage: check <rounds> <seed> <graceful|detach> <seconds>\n"); return 2; }
+  if (argc < 5) { std::fprintf(stderr, "usage: check <rounds> <seed> <[posted-]graceful|[posted-]detach> <seconds>\n"); return 2; }
   const unsigned rounds = std::atoi(argv[1]);
   std::mt19937 rng(std::atoi(argv[2]));
-  const int first = std::string(argv[3]) == "graceful" ? 0 : DetachOther;
+  const std::string modes = argv[3];
+  gPosted = modes.starts_with("posted-");
+  const int first = modes.ends_with("graceful") ? 0 : DetachOther;
   const int count = first ? ModeCount - first : DetachOther;
   const std::chrono::seconds patience(std::atoi(argv[4]));
   // The JS thread reports a missing release itself, unless it is the one that is stuck.

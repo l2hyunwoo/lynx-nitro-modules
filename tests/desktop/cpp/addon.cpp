@@ -84,7 +84,7 @@ napi_value init(napi_env env, napi_value exportsObject) {
   });
   auto* chosen = std::exchange(nextResolver, nullptr);
   try {
-    EnvHost::attach(env, chosen ? *chosen : resolver());
+    EnvHost::attach(env, chosen ? *chosen : resolver(), posterFor(env));
   } catch (const std::exception& error) {
     napi_throw_error(env, nullptr, error.what());
     return nullptr;

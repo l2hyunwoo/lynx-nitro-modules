@@ -16,12 +16,20 @@ namespace lynxnitro {
 // Where a detach starts. A JS-thread caller must say whether it is inside a JS task.
 enum class DetachSite { OtherThread, Lifecycle, InTask };
 
-// Nitro Dispatcher for one napi_env: the core's own queue, pumped on the JS thread by a threadsafe function.
+// Runs `turn` once on the JS thread, later and in a turn of its own. Any thread calls it, and a call can still arrive
+// just after the env ended, so the poster must own or outlive everything it uses. After the env ended, a turn may run on
+// any thread or be dropped.
+using TaskPoster = std::function<void(std::function<void()> turn)>;
+
+// Nitro Dispatcher for one napi_env: the core's own queue, pumped on the JS thread by a threadsafe function or a
+// TaskPoster.
 // Cancellation is decided by this queue, never by threadsafe-function abort/finalize.
 class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enable_shared_from_this<HostDispatcher> {
  public:
   // `onRelease` runs on the JS thread after cancelled closures are destroyed.
   static std::shared_ptr<HostDispatcher> create(napi_env env, std::function<void()> onRelease);
+  // For an env whose host never runs threadsafe functions, such as Lynx's main-thread env.
+  static std::shared_ptr<HostDispatcher> create(napi_env env, std::function<void()> onRelease, TaskPoster post);
 
   // A producer keeps this lease until it has queued its final completion and dropped its JSI captures.
   class Request {
@@ -71,8 +79,10 @@ class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enab
     std::function<void()> onCancel;
     std::shared_ptr<std::promise<void>> waiter;
   };
-  HostDispatcher(napi_env env, std::function<void()> onRelease);
+  HostDispatcher(napi_env env, std::function<void()> onRelease, TaskPoster post);
   static void pump(napi_env env, napi_value, void* context, void*);
+  void postedTurn();
+  void turn();
   void enqueue(Job&& job);
   void step();
   void release();
@@ -96,7 +106,9 @@ class HostDispatcher final : public margelo::nitro::Dispatcher, public std::enab
   bool released_ = false;    // no more wakes; set before onRelease_ runs
   bool runtimeGone_ = false; // set after onRelease_ returned, or when the env ended without release
   bool hold_ = false;
-  napi_threadsafe_function tsfn_ = nullptr;
+  const napi_env env_;
+  const TaskPoster post_;
+  napi_threadsafe_function tsfn_ = nullptr; // null with a TaskPoster
   MicrotaskCheckpoint microtasks_;
   std::thread::id js_ = std::this_thread::get_id();
   std::function<void()> onRelease_;

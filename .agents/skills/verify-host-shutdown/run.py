@@ -13,7 +13,7 @@ PRODUCT = ('HostDispatcher', 'EnvHost', 'MicrotaskCheckpoint')
 CXX = [os.environ.get('CXX', 'clang++'), '-std=c++20', '-pthread', *([] if sys.platform == 'darwin' else ['-stdlib=libc++'])]
 SHA256 = '936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88'
 SAFE = ('NothingLeftQueued SettledOnce NoClosureDiesOffJs ClosuresDieWithRuntime NoTaskAfterRelease NoDeadFunctionCall '
-        'LifecycleDetachReleases')
+        'NoTurnInDeadEnv LifecycleDetachReleases')
 PROGRESS = 'EndsInRelease EverySubmissionSettles'
 # name: (producers, of which synchronous, shutdown called, detach calls, env can end, extra invariants, progress properties)
 MODELS = {
@@ -41,6 +41,10 @@ WIDE_REPLAYS = {
     'any-order-async': (1, 0, True, ('lifecycle', 'other', 'drain'), True, '', ''),
     'any-order-sync': (1, 1, True, ('lifecycle', 'other', 'drain'), True, '', ''),
 }
+# The same with a TaskPoster in place of the threadsafe function.
+for specs in (MODELS, WIDE_MODELS, REPLAYS, WIDE_REPLAYS):
+    specs |= {f'posted-{name}': (*spec, 'posted') for name, spec in specs.items()}
+RACES = ('graceful', 'detach', 'posted-graceful', 'posted-detach')
 # defect: (model that must break, rule that must break)
 MODEL_DEFECTS = {
     'lease-end-no-wake': ('graceful', 'progress'),
@@ -52,6 +56,7 @@ MODEL_DEFECTS = {
     'released-set-late': ('any-order', 'NoDeadFunctionCall'),
     'abandon-forgets-queue': ('env-ends', 'NothingLeftQueued'),
     'abandon-keeps-waking': ('env-ends', 'NoDeadFunctionCall'),
+    'posted-turn-skips-check': ('posted-env-ends', 'NoTurnInDeadEnv'),
 }
 DIFFERS = 'differs from the model|earlier than in the model|not returned'
 # defect: (product file, text, replacement, {check that must fail: reason}). A check is a replay or a race mode.
@@ -114,6 +119,19 @@ CODE_DEFECTS = {
                               {'replay env-ends': DIFFERS, 'race detach': 'after the environment ended|neither run nor cancelled|never finished|never reached release'}),
 }
 
+# Defects of the posted path.
+CODE_DEFECTS |= {
+    'posted-turn-skips-check': ('HostDispatcher', '  if (released()) return; // the env may be gone\n', '',
+                                {'replay posted-lynx': DIFFERS + '|off the JS thread', 'race posted-detach': 'off the JS thread'}),
+    'posted-wake-skips-check': ('HostDispatcher', 'if (!released()) post_(', 'if (released() || true) post_(', {'replay posted-lynx': DIFFERS}),
+    'posted-turn-does-not-own': ('HostDispatcher', '[self = shared_from_this()] { self->postedTurn(); }', '[this] { postedTurn(); }',
+                                 {'replay posted-lynx': 'died before a posted turn'}),
+    'posted-turn-leaves-scope': ('HostDispatcher', '  turn();\n  napi_close_handle_scope(env_, scope);\n', '  turn();\n',
+                                 {'replay posted-graceful': 'handle scope open', 'race posted-graceful': 'handle scope open'}),
+    'posted-turn-ignores-refused-scope': ('HostDispatcher', '    abandon();\n    return;\n  }\n  turn();\n', '    return;\n  }\n  turn();\n',
+                                          {'replay posted-env-ends': DIFFERS}),
+}
+
 def patched(path, edits):
     text = path.read_text()
     for old, new in edits:
@@ -124,7 +142,7 @@ def patched(path, edits):
 
 # ---- model ----
 def tlc(jar, out, name, spec, broken='none', dump=False):
-    count, sync, shuts, detachers, env_ends, extra, progress = spec
+    count, sync, shuts, detachers, env_ends, extra, progress = spec[:7]
     producers = [f'p{i + 1}' for i in range(count)]
     label = f'{name}-{broken}-{"dump" if dump else "check"}'
     work = out / label
@@ -137,6 +155,7 @@ CONSTANTS
   Shuts = {str(shuts).upper()}
   Detachers = {{{', '.join(f'"{d}"' for d in detachers)}}}
   EnvEnds = {str(env_ends).upper()}
+  Poster = {str('posted' in spec[7:]).upper()}
   Broken = "{broken}"
 INVARIANTS {SAFE} {extra}
 {"PROPERTIES " + progress if progress else ""}
@@ -183,11 +202,11 @@ def parse_state(text):
     return state
 
 # The same text that replay.cpp builds from the real objects.
-def observable(s, sync):
+def observable(s, sync, posted):
     bits = lambda *flags: ''.join('1' if flag else '0' for flag in flags)
     dead, abandoned = s['env'] == 'dead', s['gone'] and s['alive']
     out = [bits(*(s[k] for k in ('accepting', 'armed', 'closed', 'draining', 'released', 'gone'))),
-           f'L{s["leases"]}', f'Q{len(s["queue"])}', f'K{0 if abandoned else len(s["kept"])}', f'T{"-" if dead else s["tokens"]}',
+           f'L{s["leases"]}', f'Q{len(s["queue"])}', f'K{0 if abandoned else len(s["kept"])}', f'T{"-" if dead and not posted else s["tokens"]}',
            f'D{"-" if dead else bits(s["detached"])}', f'R{bits(s["alive"])}', f'F{"-" if dead else bits(s["function"])}',
            f'E{bits(not dead)}']
     for p, at in s['prod'].items():
@@ -201,7 +220,7 @@ def observable(s, sync):
     return ','.join(out)
 
 def write_paths(dot, spec, target):
-    count, synchronous = spec[0], spec[1]
+    count, synchronous, posted = spec[0], spec[1], 'posted' in spec[7:]
     sync = {f'p{i + 1}' for i in range(count - synchronous, count)}
     states, edges, first = {}, defaultdict(set), None
     for line in dot.open():
@@ -221,7 +240,7 @@ def write_paths(dot, spec, target):
                 queue.append(there)
     if len(order) != len(states):
         raise ValueError('the state graph is not connected')
-    text = {key: observable(state, sync) for key, state in states.items()}
+    text = {key: observable(state, sync, posted) for key, state in states.items()}
     def argument(here, there):
         a, b = states[here], states[there]
         changed = [k for part in ('prod', 'det') for k in a[part] if a[part][k] != b[part][k]]
@@ -245,7 +264,7 @@ def write_paths(dot, spec, target):
                     route.append((here, action, there))
                     here = there
                 paths += 1
-                file.write('path ' + ''.join('s' if f'p{i + 1}' in sync else 'a' for i in range(count)) + '\n')
+                file.write('path ' + ''.join('s' if f'p{i + 1}' in sync else 'a' for i in range(count)) + (' posted\n' if posted else ' function\n'))
                 for before, action, after in route:
                     steps += 1
                     file.write(f'{action} {argument(before, after)} {text[after]}\n')
@@ -371,7 +390,7 @@ def main():
         exe = native.link('replay')
         jobs += [pool.submit(lambda name=name, plan=plan: replay(out, exe, name, *plan.result())) for name, plan in plans.items()]
         exe_race = native.link('race')
-        jobs += [pool.submit(race, out, exe_race, modes, args) for modes in ('graceful', 'detach')]
+        jobs += [pool.submit(race, out, exe_race, modes, args) for modes in RACES]
         for job in jobs:
             code, _, text = job.result()
             codes.append(code)
