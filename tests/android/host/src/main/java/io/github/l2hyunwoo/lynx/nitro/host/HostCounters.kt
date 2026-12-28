@@ -1,7 +1,5 @@
 package io.github.l2hyunwoo.lynx.nitro.host
 
-import io.github.l2hyunwoo.lynx.nitro.LynxNitro
-
 /** How often Nitro was installed into and released from a JS environment in this process. */
 data class HostCounters(
   val attaches: Int = 0,
@@ -21,7 +19,6 @@ data class HostCounters(
 
   companion object {
     init {
-      LynxNitro.initialize()
       System.loadLibrary("HostCounters")
     }
 

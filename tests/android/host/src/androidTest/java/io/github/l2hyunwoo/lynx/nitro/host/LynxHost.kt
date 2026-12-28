@@ -17,8 +17,12 @@ import org.json.JSONObject
 
 private val instrumentation = InstrumentationRegistry.getInstrumentation()
 
+val targetContext: Context = instrumentation.targetContext
+
+fun loadModules() = HostApp.loadModules(targetContext)
+
 val app: Application by lazy {
-  val app = instrumentation.targetContext.applicationContext as Application
+  val app = targetContext.applicationContext as Application
   onMain { LynxEnv.inst().init(app, null, null, null) }
   app
 }
