@@ -16,6 +16,15 @@ for (const good of packages) {
 
   test(`${good.name} is complete`, () => assert.deepEqual(good.problems, []));
 
+  if (good.name === 'lynx-nitro-modules') {
+    test('the package includes the agent guide and index', () => {
+      for (const name of ['llms.txt', 'skills/lynx-nitro-modules/SKILL.md']) {
+        assert.deepEqual(problems({ packed: good.packed.filter((file) => file !== name) }), [`${name} is missing`]);
+      }
+      assert.notDeepEqual(problems({ packed: [...good.packed, 'skills/draft.md'] }), []);
+    });
+  }
+
   test(`${good.name}: every file that is left out is reported`, () => {
     for (const directory of ['android/', 'ios/', 'cpp/', 'lynx.lib.json', 'LICENSE']) {
       assert.notDeepEqual(problems({ packed: good.packed.filter((file) => !file.startsWith(directory)) }), [], directory);

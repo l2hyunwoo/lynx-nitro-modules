@@ -1,0 +1,32 @@
+# lynx-nitro-modules
+
+> Use Nitro 1 modules in the Lynx background runtime on Android and iOS. These paths refer to the installed package.
+
+## Start here
+
+- [App setup and troubleshooting](./skills/lynx-nitro-modules/SKILL.md) covers Rspeedy, native installation order and page changes.
+- [Package manifest](./package.json) lists the exports, peer requirements and pinned Nitro version. A release candidate version alone does not establish availability on npm.
+- [Lynx metadata](./lynx.lib.json) registers iOS support. This package does not advertise Android autolinking or MTS calls.
+
+## Runtime and bundler
+
+- [JavaScript entry](./src/index.ts) selects the native proxy when the module loads.
+- [Missing native runtime](./src/missing.ts) explains why an import can succeed before a native call fails.
+- [Rspeedy plugin](./src/rspeedy.ts) redirects Nitro imports and checks for unsupported React Native dependencies.
+- [Android host](./android/src/main/java/io/github/l2hyunwoo/lynx/nitro/LynxNitro.kt) describes installation on a view or background runtime.
+- [iOS host](./ios/src/LynxNitro.h) describes startup, runtime installation and the first-template limit.
+
+## Check the JavaScript installation
+
+Run this in a Node ES module without a native host. The class name is a placeholder. This checks the JavaScript entry and plugin only.
+
+```js
+import assert from 'node:assert/strict'
+import { NitroModules } from 'lynx-nitro-modules'
+import { pluginLynxNitro } from 'lynx-nitro-modules/rspeedy'
+
+assert.equal(pluginLynxNitro().name, 'lynx-nitro-modules')
+const Example = NitroModules.getHybridClass('demo.Example')
+assert.equal(typeof Example, 'function')
+assert.throws(() => new Example(), /Nitro is not installed/)
+```

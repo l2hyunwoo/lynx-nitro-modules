@@ -2,4 +2,6 @@
 
 Run [Nitro Modules](https://nitro.margelo.com) on [Lynx](https://lynxjs.org).
 
-See the [repository README](https://github.com/l2hyunwoo/lynx-nitro-modules#readme) for installation and usage.
+For app setup, see the [coding agent guide](skills/lynx-nitro-modules/SKILL.md) and [package index](llms.txt).
+The example assumes a ReactLynx app with Rspeedy, its ReactLynx plugin and TypeScript installed.
+Run `npx skills sync` in the consuming app to link skills from installed dependencies.

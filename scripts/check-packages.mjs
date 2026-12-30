@@ -13,10 +13,11 @@ const NATIVE_FILES = [/^(package|lynx\.lib)\.json$/, /^(README|THIRD_PARTY_NOTIC
   /^android\/(build\.gradle|CMakeLists\.txt|consumer-rules\.pro)$/, /^android\/src\/main\//, /^ios\/src\//];
 const NATIVE_REQUIRED = ['LICENSE', 'README.md', 'THIRD_PARTY_NOTICES.md', 'lynx.lib.json', 'android/build.gradle', 'android/CMakeLists.txt',
   'android/src/main/AndroidManifest.xml'];
+const agentFiles = ['llms.txt', 'skills/lynx-nitro-modules/SKILL.md'];
 export const PACKAGES = {
   'lynx-nitro-modules': {
-    files: [...NATIVE_FILES, /^(lib|src)\//, /^android\/vendor\/(jsi|node-api|patched)\//, /^ios\/(modules|vendor)\//, /^ios\/\w+\.rb$/],
-    required: [...NATIVE_REQUIRED, 'LynxNitro.podspec', 'NitroModules.podspec', 'ios/pods.rb', 'ios/nitro_module.rb', 'android/consumer-rules.pro',
+    files: [...NATIVE_FILES, /^llms\.txt$/, /^skills\/lynx-nitro-modules\/SKILL\.md$/, /^(lib|src)\//, /^android\/vendor\/(jsi|node-api|patched)\//, /^ios\/(modules|vendor)\//, /^ios\/\w+\.rb$/],
+    required: [...NATIVE_REQUIRED, ...agentFiles, 'LynxNitro.podspec', 'NitroModules.podspec', 'ios/pods.rb', 'ios/nitro_module.rb', 'android/consumer-rules.pro',
       'android/vendor/jsi/jsi/jsi.cpp', 'android/vendor/node-api/node_api.h', 'android/vendor/patched/node-api-jsi/src/NodeApiJsiRuntime.cpp',
       'android/vendor/patched/nitro-core/native/cpp/include/NitroModules/HybridObject.hpp',
       'android/vendor/patched/nitro-core/native/android/src/main/consumer-rules.pro',

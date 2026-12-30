@@ -34,7 +34,9 @@
     "cpp",
     "ios",
     "lib",
+    "llms.txt",
     "lynx.lib.json",
+    "skills",
     "src",
     "THIRD_PARTY_NOTICES.md"
   ],
